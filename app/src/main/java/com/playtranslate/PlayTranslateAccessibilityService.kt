@@ -1,6 +1,7 @@
 package com.playtranslate
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityButtonController
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -65,6 +66,15 @@ import kotlinx.coroutines.launch
  * The app detects the enabled state via [isEnabled].
  */
 class PlayTranslateAccessibilityService : AccessibilityService() {
+
+    private val accessibilityButtonCallback =
+        object : AccessibilityButtonController.AccessibilityButtonCallback() {
+            override fun onClicked(controller: AccessibilityButtonController) {
+                com.playtranslate.capture.CaptureLifecycle.toggleFromAccessibilityButton(
+                    this@PlayTranslateAccessibilityService,
+                )
+            }
+        }
 
     private var debugOverlayView: OcrDebugOverlayView? = null
     private val debugOcrManager get() = OcrManager.instance
@@ -148,6 +158,12 @@ class PlayTranslateAccessibilityService : AccessibilityService() {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
             }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            accessibilityButtonController.registerAccessibilityButtonCallback(
+                accessibilityButtonCallback,
+                debugHandler,
+            )
         }
         // Protected system broadcasts only, so no export flag is required.
         registerReceiver(
@@ -350,6 +366,9 @@ class PlayTranslateAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         Log.w(TAG, "onUnbind: tearing down overlays and cancelling scope", Throwable("onUnbind callsite"))
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            accessibilityButtonController.unregisterAccessibilityButtonCallback(accessibilityButtonCallback)
+        }
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
             .unregisterDisplayListener(displayListener)
@@ -659,13 +678,6 @@ class PlayTranslateAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
-    override fun onAccessibilityButtonClicked() {
-        com.playtranslate.capture.CaptureLifecycle.toggleFromAccessibilityButton(this)
-    }
-
-    override fun onAccessibilityButtonClicked(displayId: Int) {
-        com.playtranslate.capture.CaptureLifecycle.toggleFromAccessibilityButton(this)
-    }
     override fun onInterrupt() {
         Log.w(TAG, "onInterrupt")
     }
