@@ -39,8 +39,28 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp" />
 
+            <include layout="@layout/settings_group_header"
+                android:id="@+id/headerReadMode" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/ptCard"
+                app:cardCornerRadius="@dimen/pt_radius"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/ptDivider"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:id="@+id/readModeRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- What is spoken by itself: a looked-up word, a new capture's
-                 original text. With the speed, above the voices: like it,
+                 original or translated text. With the speed, above the voices: like it,
                  each is one setting for every game language and is saved
                  when flipped, not by Save. -->
             <include layout="@layout/settings_group_header"
@@ -67,6 +87,11 @@
 
                     <include layout="@layout/settings_row_switch"
                         android:id="@+id/rowAutoPlayOriginal" />
+
+                    <include layout="@layout/settings_row_divider" />
+
+                    <include layout="@layout/settings_row_switch"
+                        android:id="@+id/rowAutoPlayTranslation" />
 
                 </LinearLayout>
 

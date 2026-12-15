@@ -34,6 +34,7 @@ import com.playtranslate.audio.online.OnlineTtsService
 import com.playtranslate.audio.sources.OnlineTtsAudioSource
 import com.playtranslate.language.SourceLangId
 import com.playtranslate.tts.TtsEngine
+import com.playtranslate.tts.TtsReadMode
 import com.playtranslate.tts.TtsVoiceLabels
 import com.playtranslate.tts.VoiceChoice
 import com.playtranslate.tts.voiceSampleText
@@ -59,8 +60,10 @@ import kotlinx.coroutines.launch
  * The speed section at the top persists without Save: the global speech rate
  * has no per-page variant, so releasing the slider stores it (see
  * [TtsSpeedSection]). So do the two "Play automatically" switches under it
- * ([Prefs.autoPlayWords], [Prefs.autoPlayOriginal]): each is one setting for
- * every game language, saved when it is flipped.
+ * ([Prefs.autoPlayWords], [Prefs.autoPlayOriginal],
+ * [Prefs.autoPlayTranslation]): each is one setting for every game language,
+ * saved when it is flipped. [Prefs.ttsReadMode] chooses what the results
+ * page and overlay speak, and is shared across languages.
  *
  * Under both lists is the Imported recordings group
  * ([ImportedRecordingsSection]): an `android.db` file of human recordings
@@ -84,6 +87,7 @@ class TtsVoiceActivity : AppCompatActivity() {
     }
     private lateinit var serviceRows: LinearLayout
     private lateinit var voiceRows: LinearLayout
+    private lateinit var readModeRows: LinearLayout
 
     /** What the voice service's group has to show. */
     private sealed interface ServiceState {
@@ -138,6 +142,7 @@ class TtsVoiceActivity : AppCompatActivity() {
         serviceIdentityAtLaunch = savedInstanceState?.getString(STATE_SERVICE_IDENTITY)
         serviceRows = findViewById(R.id.serviceRows)
         voiceRows = findViewById(R.id.voiceRows)
+        readModeRows = findViewById(R.id.readModeRows)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         // The name the settings page opens this page under.
@@ -166,6 +171,11 @@ class TtsVoiceActivity : AppCompatActivity() {
         // transient selection, not the stored one).
         TtsSpeedSection.bind(findViewById(R.id.speedSection), prefs) { sample(selected) }
 
+        findViewById<View>(R.id.headerReadMode)
+            .findViewById<TextView>(R.id.tvGroupTitle).text =
+            getString(R.string.tts_read_mode_header)
+        renderReadModeChoices()
+
         findViewById<View>(R.id.headerAutoPlay)
             .findViewById<TextView>(R.id.tvGroupTitle).text =
             getString(R.string.tts_auto_play_header)
@@ -179,6 +189,11 @@ class TtsVoiceActivity : AppCompatActivity() {
             R.string.tts_auto_play_original_title, R.string.tts_auto_play_original_subtitle,
             prefs.autoPlayOriginal,
         ) { prefs.autoPlayOriginal = it }
+        bindAutoPlayRow(
+            R.id.rowAutoPlayTranslation,
+            R.string.tts_auto_play_translation_title, R.string.tts_auto_play_translation_subtitle,
+            prefs.autoPlayTranslation,
+        ) { prefs.autoPlayTranslation = it }
 
         recordings = ImportedRecordingsSection(this, findViewById(R.id.recordingRows)) {
             pickRecordings.launch(arrayOf("*/*"))
@@ -186,6 +201,26 @@ class TtsVoiceActivity : AppCompatActivity() {
 
         loadDeviceVoices()
         loadService()
+    }
+
+    private fun renderReadModeChoices() {
+        readModeRows.removeAllViews()
+        val modes = listOf(
+            TtsReadMode.ORIGINAL to R.string.tts_read_mode_original,
+            TtsReadMode.TRANSLATION to R.string.tts_read_mode_translation,
+            TtsReadMode.BOTH to R.string.tts_read_mode_both,
+        )
+        for ((mode, label) in modes) {
+            addChoiceRow(
+                readModeRows,
+                getString(label),
+                null,
+                selected = prefs.ttsReadMode == mode,
+            ) {
+                prefs.ttsReadMode = mode
+                renderReadModeChoices()
+            }
+        }
     }
 
     /** One "Play automatically" row: a switch saved the moment it changes.

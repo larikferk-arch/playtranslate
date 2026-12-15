@@ -19,13 +19,16 @@ import com.playtranslate.R
 import com.playtranslate.language.ChineseScriptVariant
 import com.playtranslate.language.HintTextKind
 import com.playtranslate.language.SourceLanguageEngines
+import com.playtranslate.language.SourceLangId
 import com.playtranslate.language.hintAnnotations
 import com.playtranslate.language.SourceLanguageProfiles
 import com.playtranslate.model.OcrProvenance
 import com.playtranslate.model.TranslationResult
 import com.playtranslate.ocr.registry.OcrModelManager
 import com.playtranslate.themeColor
+import com.playtranslate.tts.TtsReadMode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -114,6 +117,12 @@ class TranslationSectionBinder(
         ctx.getString(R.string.header_action_read_aloud),
         ctx.getString(R.string.cd_read_original_aloud),
     )
+    private val readModeAction = HeaderAction(
+        R.id.btnReadMode, R.drawable.ic_text_to_speech,
+        ctx.getString(R.string.tts_read_mode_original),
+        ctx.getString(R.string.tts_read_mode_quick_description, ctx.getString(R.string.tts_read_mode_original)),
+        presentation = HeaderAction.Presentation.TEXT_PILL,
+    )
     private val edit = HeaderAction(
         R.id.btnEditOriginal, R.drawable.ic_edit,
         ctx.getString(R.string.header_action_edit),
@@ -166,7 +175,7 @@ class TranslationSectionBinder(
         // The Original header takes the two whole-result actions at its
         // tail, so they are the first to fold behind ⋯ in the busier header.
         sourceRow.setActions(
-            listOf(furigana, speak, edit, showOnScreenInSource, textSizeInSource, sourceEye),
+            listOf(furigana, speak, readModeAction, edit, showOnScreenInSource, textSizeInSource, sourceEye),
             R.id.btnMoreOriginal,
         )
         targetRow.setActions(listOf(showOnScreen, textSize, targetEye), R.id.btnMoreTranslation)
@@ -175,6 +184,8 @@ class TranslationSectionBinder(
     }
 
     private var speaker: OriginalSpeaker? = null
+    private var autoTtsResult: TranslationResult? = null
+    private var readyTranslationText = ""
 
     /** The header actions the controller cursor can reach, filtered to what's
      *  currently on screen: each header's inline actions, its ⋯ while
@@ -287,6 +298,8 @@ class TranslationSectionBinder(
     private fun syncResultActions() {
         val inTarget = !prefs.hideTranslationSection
         val inSource = !inTarget && !prefs.hideOriginalSection
+        speak.available = !prefs.hideOriginalSection || !prefs.hideTranslationSection
+        readModeAction.available = !prefs.hideOriginalSection || !prefs.hideTranslationSection
         val sizeOffered = onChooseFontSize != null
         // The compact page has no headers to choose between: its one Text
         // size stands for both, so whoever lists it holds one model.
@@ -547,6 +560,7 @@ class TranslationSectionBinder(
      *  keeps its size, and what lands replaces the whole of it at once. */
     fun bindTargetReady(result: TranslationResult, picking: Boolean = false) {
         val retranslating = result.translatedText.isBlank()
+        readyTranslationText = if (retranslating) "" else result.translatedText
         tvTranslation.text =
             if (retranslating) ctx.getString(R.string.status_translating)
             else result.translatedText
@@ -565,11 +579,16 @@ class TranslationSectionBinder(
         )
         translationCredited = credit != null && !picking
         applyTranslationServiceGear()
+        if (!picking && !retranslating && autoTtsResult !== result) {
+            autoTtsResult = result
+            autoPlayTranslation(result)
+        }
     }
 
     /** Target placeholder while a translation is still pending (drag-sentence /
      *  Translating state). */
     fun setTargetTranslatingPlaceholder() {
+        readyTranslationText = ""
         tvTranslation.text = ctx.getString(R.string.status_translating)
         tvTranslation.alpha = 1f
         tvTranslationNote.text = ""
@@ -697,7 +716,7 @@ class TranslationSectionBinder(
     val speakAction: HeaderAction get() = speak
     fun textActions(): List<HeaderAction> {
         val hasRuby = SourceLanguageProfiles[prefs.sourceLangId].hintTextKind != HintTextKind.NONE
-        return listOfNotNull(furigana.takeIf { hasRuby }, sourceEye, targetEye, textSize)
+        return listOfNotNull(furigana.takeIf { hasRuby }, readModeAction, sourceEye, targetEye, textSize)
     }
 
     /** The two header rows, which own those models: what follows the
@@ -766,12 +785,58 @@ class TranslationSectionBinder(
             applyFurigana()
         }
         val s = OriginalSpeaker(scope, alertTarget, onSpeakingChanged = { speak.active = it }) {
-            val text = displayedSourceText()
-            if (text.isBlank()) null
-            else OriginalSpeaker.Request(text, prefs.sourceLangId)
+            readRequests()
         }
         speaker = s
         speak.onClick = { s.toggle() }
+        readModeAction.onClick = {
+            prefs.ttsReadMode = when (prefs.ttsReadMode) {
+                TtsReadMode.ORIGINAL -> TtsReadMode.TRANSLATION
+                TtsReadMode.TRANSLATION -> TtsReadMode.BOTH
+                TtsReadMode.BOTH -> TtsReadMode.ORIGINAL
+            }
+            syncReadModeAction()
+        }
+        scope.launch {
+            prefs.observe(Prefs.KEY_TTS_READ_MODE).collect { syncReadModeAction() }
+        }
+        syncReadModeAction()
+    }
+
+    private fun readRequests(
+        originalText: String = displayedSourceText(),
+        translatedText: String = readyTranslationText,
+        sourceLang: SourceLangId = prefs.sourceLangId,
+        targetLangCode: String = prefs.targetLang,
+        targetChineseVariant: ChineseScriptVariant = prefs.targetChineseVariant,
+    ): List<OriginalSpeaker.Request> {
+        val mode = prefs.ttsReadMode
+        val original = originalText.takeIf(String::isNotBlank)
+            ?.let { OriginalSpeaker.Request(it, sourceLang) }
+        val targetLangId = if (targetLangCode == ChineseScriptVariant.BACKEND_CODE) {
+            SourceLangId.fromCode(targetChineseVariant.code)
+        } else {
+            SourceLangId.fromCode(targetLangCode)
+        }
+        val translation = translatedText.takeIf(String::isNotBlank)
+            ?.let { text -> targetLangId?.let { OriginalSpeaker.Request(text, it) } }
+        return mode.ordered(original, translation)
+    }
+
+    private fun syncReadModeAction() {
+        val modeLabel = ctx.getString(
+            when (prefs.ttsReadMode) {
+                TtsReadMode.ORIGINAL -> R.string.tts_read_mode_original
+                TtsReadMode.TRANSLATION -> R.string.tts_read_mode_translation
+                TtsReadMode.BOTH -> R.string.tts_read_mode_both
+            },
+        )
+        readModeAction.label = modeLabel
+        readModeAction.contentDescription =
+            ctx.getString(R.string.tts_read_mode_quick_description, modeLabel)
+        speak.contentDescription =
+            ctx.getString(R.string.tts_read_mode_speak_description, modeLabel)
+        readModeAction.active = true
     }
 
     /** A new capture's original [text] has arrived ([captureOriginalToRead]):
@@ -784,6 +849,29 @@ class TranslationSectionBinder(
     fun autoPlayOriginal(text: String) {
         if (!prefs.autoPlayOriginal || prefs.hideOriginalSection || text.isBlank()) return
         speaker?.play(OriginalSpeaker.Request(text, prefs.sourceLangId))
+    }
+
+    /** A translated result has landed: read the selected mode once if Auto-TTS is on. */
+    fun autoPlayTranslation(result: TranslationResult) {
+        if (!prefs.autoPlayTranslation || result.translatedText.isBlank()) return
+        val sourceLang = result.langContext.sourceLangId
+        val targetId = if (result.langContext.targetLang == ChineseScriptVariant.BACKEND_CODE) {
+            SourceLangId.fromCode(result.langContext.chineseVariant.code)
+        } else {
+            SourceLangId.fromCode(result.langContext.targetLang)
+        }
+        val requests = readRequests(
+            originalText = result.originalText,
+            translatedText = result.translatedText,
+            sourceLang = sourceLang,
+            targetLangCode = result.langContext.targetLang,
+            targetChineseVariant = result.langContext.chineseVariant,
+        )
+        // A non-Chinese target language is expected to map to a supported
+        // SourceLangId. Avoid silently speaking it in the source language if
+        // a future target code has not been added to the app's language list.
+        if (prefs.ttsReadMode != TtsReadMode.ORIGINAL && targetId == null) return
+        speaker?.play(requests)
     }
 
     /** Side-by-side / results-page: fit each text to its own target height with a
