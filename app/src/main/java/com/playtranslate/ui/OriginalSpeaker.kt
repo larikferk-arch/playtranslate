@@ -24,14 +24,14 @@ import kotlinx.coroutines.withContext
  * [onSpeakingChanged] (the header paints the accent) rather than onto a
  * button. Call [release] when the host view is torn down.
  *
- * [request] supplies the text and source language to speak, evaluated at tap
+ * [request] supplies the utterances and their languages, evaluated at tap
  * time, or null when there is nothing to speak.
  */
 class OriginalSpeaker(
     private val scope: CoroutineScope,
     private val alertTarget: TtsAlertTarget,
     private val onSpeakingChanged: (Boolean) -> Unit,
-    private val request: () -> Request?,
+    private val request: () -> List<Request>?,
 ) {
     /** The text to speak and the language it is in. */
     data class Request(val text: String, val lang: SourceLangId)
@@ -48,8 +48,9 @@ class OriginalSpeaker(
             PronunciationPlayer.stop()
             return
         }
-        val req = request() ?: return
-        start(req, alerts = true)
+        val requests = request()?.filter { it.text.isNotBlank() }.orEmpty()
+        if (requests.isEmpty()) return
+        start(requests, alerts = true)
     }
 
     /**
@@ -59,9 +60,14 @@ class OriginalSpeaker(
      * for a tap, and [toggle] stops it. A voice that cannot speak raises no
      * alert here: the tap on the header's action still says why.
      */
-    fun play(req: Request) = start(req, alerts = false)
+    fun play(req: Request) = play(listOf(req))
 
-    private fun start(req: Request, alerts: Boolean) {
+    fun play(requests: List<Request>) {
+        val nonBlank = requests.filter { it.text.isNotBlank() }
+        if (nonBlank.isNotEmpty()) start(nonBlank, alerts = false)
+    }
+
+    private fun start(requests: List<Request>, alerts: Boolean) {
         job?.cancel()
         // Stored before it runs, and its end clears the accent only while
         // it is still this speaker's job: a read that replaced it has lit
@@ -75,20 +81,31 @@ class OriginalSpeaker(
                 // device's) — routing it here keeps one stop() authority
                 // across the backends. Each voice source applies the kana
                 // spoken-form itself.
-                val outcome = PronunciationPlayer.play(
-                    alertTarget.context,
-                    AudioRequest.sentence(req.text, req.lang),
-                    awaitCompletion = true,
-                )
+                var speechIssue: Pair<Request, PlayOutcome>? = null
+                for (req in requests) {
+                    val outcome = PronunciationPlayer.play(
+                        alertTarget.context,
+                        AudioRequest.sentence(req.text, req.lang),
+                        awaitCompletion = true,
+                    )
+                    if (speechIssue == null &&
+                        (outcome == PlayOutcome.TtsNoEngine ||
+                            outcome is PlayOutcome.TtsLanguageUnsupported)
+                    ) {
+                        speechIssue = req to outcome
+                    }
+                }
                 if (alerts) withContext(Dispatchers.Main) {
-                    when (outcome) {
-                        PlayOutcome.TtsNoEngine ->
-                            showTtsNoEngineDialog(alertTarget) {}
-                        is PlayOutcome.TtsLanguageUnsupported ->
-                            showTtsLanguageUnsupportedDialog(
-                                alertTarget, req.lang, outcome.engineLabel,
-                            )
-                        else -> { /* finished playing */ }
+                    when (val issue = speechIssue) {
+                        null -> Unit
+                        else -> when (val outcome = issue.second) {
+                            PlayOutcome.TtsNoEngine -> showTtsNoEngineDialog(alertTarget) {}
+                            is PlayOutcome.TtsLanguageUnsupported ->
+                                showTtsLanguageUnsupportedDialog(
+                                    alertTarget, issue.first.lang, outcome.engineLabel,
+                                )
+                            else -> Unit
+                        }
                     }
                 }
             } finally {

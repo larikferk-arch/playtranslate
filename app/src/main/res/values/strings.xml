@@ -4821,10 +4821,19 @@
          Anki audio picker. -->
     <string name="tts_speed_title">Speed</string>
 
-    <!-- Group header on the Text-to-speech settings page, above two on/off
+    <!-- Heading on the Text-to-speech settings page, above the single-choice
+         rows for what a results page or overlay's Read aloud action speaks. -->
+    <string name="tts_read_mode_header">Read aloud</string>
+    <string name="tts_read_mode_original">Original</string>
+    <string name="tts_read_mode_translation">Translation</string>
+    <string name="tts_read_mode_both">Both</string>
+    <string name="tts_read_mode_quick_description">Read mode: %1$s. Tap to change.</string>
+    <string name="tts_read_mode_speak_description">Read %1$s aloud</string>
+
+    <!-- Group header on the Text-to-speech settings page, above three on/off
          rows that choose what the app speaks by itself, without a tap on a
-         speaker button: looked-up words, and the original text of a new
-         capture. -->
+         speaker button: looked-up words, the original text of a new capture,
+         and a translated result. -->
     <string name="tts_auto_play_header">Play automatically</string>
 
     <!-- Title of the first on/off row under "Play automatically" on the
@@ -4852,6 +4861,11 @@
          as in settings_header_auto_translate, during which nothing is read
          aloud. Small grey text, may wrap. -->
     <string name="tts_auto_play_original_subtitle">After a capture. Not during auto-translate.</string>
+
+    <!-- Title and subtitle for the setting that speaks the selected read
+         mode as soon as a manual or automatic translation finishes. -->
+    <string name="tts_auto_play_translation_title">Translation</string>
+    <string name="tts_auto_play_translation_subtitle">When a translation finishes, including auto-translate</string>
 
     <!-- Scale labels under the speed slider: multiplier notation for the
          slow edge (2x slower) and fast edge (2x faster), plus the dot mark

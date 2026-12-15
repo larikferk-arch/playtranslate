@@ -23,6 +23,7 @@
          tests and lookups find them as they found the old XML buttons. -->
     <item name="btnToggleFurigana" type="id" />
     <item name="btnSpeakOriginal" type="id" />
+    <item name="btnReadMode" type="id" />
     <item name="btnEditOriginal" type="id" />
     <item name="btnToggleOriginal" type="id" />
     <item name="btnMoreOriginal" type="id" />

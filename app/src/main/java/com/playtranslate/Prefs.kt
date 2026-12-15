@@ -14,6 +14,7 @@ import com.playtranslate.language.SourceLanguageProfiles
 import com.playtranslate.model.TranslationLangContext
 import com.playtranslate.security.SecretCipher
 import com.playtranslate.security.SecretCodec
+import com.playtranslate.tts.TtsReadMode
 import com.playtranslate.tts.VoiceChoice
 import com.playtranslate.ui.AccentColor
 import com.playtranslate.ui.CaptureResultGeometry
@@ -477,6 +478,11 @@ class Prefs internal constructor(
         sp.edit { putFloat("tts_speech_rate", rate) }
     }
 
+    /** What the results-page and overlay read-aloud action speaks. */
+    var ttsReadMode: TtsReadMode
+        get() = enumPref(KEY_TTS_READ_MODE, TtsReadMode.entries, TtsReadMode.ORIGINAL)
+        set(v) = sp.edit { putString(KEY_TTS_READ_MODE, v.name) }
+
     /** The Text-to-speech page's "Play automatically" for words: a word a
      *  lens looks up is spoken by itself, as its row's Speak button speaks
      *  it ([com.playtranslate.ui.LensSpeech]). One setting for every game
@@ -494,6 +500,11 @@ class Prefs internal constructor(
     var autoPlayOriginal: Boolean
         get() = sp.getBoolean(KEY_AUTO_PLAY_ORIGINAL, false)
         set(v) = sp.edit { putBoolean(KEY_AUTO_PLAY_ORIGINAL, v) }
+
+    /** Speak the selected read mode when a translation becomes ready. */
+    var autoPlayTranslation: Boolean
+        get() = sp.getBoolean(KEY_AUTO_PLAY_TRANSLATION, false)
+        set(v) = sp.edit { putBoolean(KEY_AUTO_PLAY_TRANSLATION, v) }
 
     /**
      * Set of displays the user has selected to translate. Insertion order
@@ -2538,6 +2549,8 @@ class Prefs internal constructor(
         const val KEY_DUAL_SCREEN_SHOW_ON_SCREEN         = "dual_screen_show_on_screen"
         private const val KEY_AUTO_PLAY_WORDS            = "auto_play_words"
         private const val KEY_AUTO_PLAY_ORIGINAL         = "auto_play_original"
+        const val KEY_TTS_READ_MODE                     = "tts_read_mode"
+        private const val KEY_AUTO_PLAY_TRANSLATION      = "auto_play_translation"
         /** The capture's boxes switch before it became a value of [KEY_CAPTURE_OVERLAY_MODE]. */
         private const val LEGACY_CAPTURE_BOXES_KEY        = "capture_boxes_enabled"
         private const val KEY_SETTINGS_SCROLL_Y        = "settings_scroll_y"

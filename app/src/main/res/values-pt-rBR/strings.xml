@@ -2117,6 +2117,18 @@
 
     <string name="tts_speed_title">Velocidade</string>
 
+    <string name="tts_read_mode_header">Ler em voz alta</string>
+
+    <string name="tts_read_mode_original">Original</string>
+
+    <string name="tts_read_mode_translation">Tradução</string>
+
+    <string name="tts_read_mode_both">Ambos</string>
+
+    <string name="tts_read_mode_quick_description">Modo de leitura: %1$s. Toque para alterar.</string>
+
+    <string name="tts_read_mode_speak_description">Ler %1$s em voz alta</string>
+
     <string name="tts_auto_play_header">Reprodução automática</string>
 
     <string name="tts_auto_play_words_title">Palavras</string>
@@ -2126,6 +2138,10 @@
     <string name="tts_auto_play_original_title">Texto original</string>
 
     <string name="tts_auto_play_original_subtitle">Depois de cada captura, mas não durante a tradução automática</string>
+
+    <string name="tts_auto_play_translation_title">Tradução</string>
+
+    <string name="tts_auto_play_translation_subtitle">Quando uma tradução terminar, inclusive na tradução automática</string>
 
     <string name="tts_no_engine_dialog_title">Sem conversão de texto em voz</string>
 
