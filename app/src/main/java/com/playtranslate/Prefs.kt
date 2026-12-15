@@ -506,25 +506,35 @@ class Prefs internal constructor(
         get() = sp.getBoolean(KEY_AUTO_PLAY_TRANSLATION, false)
         set(v) = sp.edit { putBoolean(KEY_AUTO_PLAY_TRANSLATION, v) }
 
-    /** Enables the configured short, unpunctuated line filter for live auto-TTS. */
+    /** Enables the configured short, unpunctuated line filter for speech. */
     var ignoreDialogNamesForTts: Boolean
         get() = sp.getBoolean(KEY_IGNORE_DIALOG_NAMES_FOR_TTS, false)
         set(v) = sp.edit { putBoolean(KEY_IGNORE_DIALOG_NAMES_FOR_TTS, v) }
 
-    /** Inclusive lower bound for lines filtered from live auto-TTS. */
+    /** Inclusive lower bound for lines filtered from speech. */
     var ttsIgnoreMinCharacters: Int
         get() = sp.getInt(KEY_TTS_IGNORE_MIN_CHARACTERS, 1).coerceIn(1, 20)
         set(v) = sp.edit { putInt(KEY_TTS_IGNORE_MIN_CHARACTERS, v.coerceIn(1, 20)) }
 
-    /** Inclusive upper bound for lines filtered from live auto-TTS. */
+    /** Inclusive upper bound for lines filtered from speech. */
     var ttsIgnoreMaxCharacters: Int
         get() = sp.getInt(KEY_TTS_IGNORE_MAX_CHARACTERS, 15).coerceIn(1, 40)
         set(v) = sp.edit { putInt(KEY_TTS_IGNORE_MAX_CHARACTERS, v.coerceIn(1, 40)) }
 
-    /** Comma-separated whole words removed from live auto-TTS, case-insensitively. */
+    /** Comma-separated whole words removed from speech, case-insensitively. */
     var ttsIgnoredWords: String
         get() = sp.getString(KEY_TTS_IGNORED_WORDS, "").orEmpty()
         set(v) = sp.edit { putString(KEY_TTS_IGNORED_WORDS, v) }
+
+    /** Filter text immediately before speech using the values currently in SharedPreferences. */
+    fun filtrarTextoAntesDeFalar(textoOriginal: String): String =
+        TtsSpeechTextFilter.filter(
+            textoOriginal,
+            ignoreDialogNamesForTts,
+            ttsIgnoreMinCharacters,
+            ttsIgnoreMaxCharacters,
+            ttsIgnoredWords,
+        )
 
     /**
      * Set of displays the user has selected to translate. Insertion order

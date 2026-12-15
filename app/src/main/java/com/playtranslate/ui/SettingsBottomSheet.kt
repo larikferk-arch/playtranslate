@@ -1,5 +1,9 @@
 package com.playtranslate.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.Bundle
@@ -35,6 +39,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import androidx.core.view.isGone
+import androidx.core.content.ContextCompat
 
 /**
  * The full-screen settings panel. Always hosted **inline** (`setShowsDialog(false)`)
@@ -87,6 +92,12 @@ class SettingsBottomSheet : DialogFragment() {
      *  the way the teardown listener realizes the controller. */
     private var healthRecorder: com.playtranslate.capture.GameAudioRecorder? = null
     private val onGameAudioHealthChanged: () -> Unit = { renderer?.refreshOverlayIconState() }
+    private val onCaptureStateChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            renderer?.refreshOverlayIconState()
+            refreshToolbar(isSingle = Prefs.isSingleScreen(context))
+        }
+    }
 
     /** RECORD_AUDIO for the audio row's repair tap (mirrors
      *  AnkiSettingsActivity's RequestPermission idiom). The mic is the one
@@ -179,6 +190,12 @@ class SettingsBottomSheet : DialogFragment() {
 
     override fun onResume() {
         super.onResume()
+        ContextCompat.registerReceiver(
+            requireContext(),
+            onCaptureStateChanged,
+            IntentFilter(com.playtranslate.capture.CaptureLifecycle.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // Observe MediaProjection teardown so the Turn On/Off buttons refresh
         // when capture is stopped from outside Settings (e.g. the floating-
         // icon menu's "Turn Off"). Released again in onPause.
@@ -207,6 +224,7 @@ class SettingsBottomSheet : DialogFragment() {
 
     override fun onPause() {
         super.onPause()
+        requireContext().unregisterReceiver(onCaptureStateChanged)
         teardownController?.removeTeardownListener(onProjectionTeardown)
         teardownController = null
         healthRecorder?.removeHealthListener(onGameAudioHealthChanged)

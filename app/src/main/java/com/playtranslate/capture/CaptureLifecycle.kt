@@ -31,6 +31,7 @@ import com.playtranslate.Prefs
 object CaptureLifecycle {
 
     private const val TAG = "CaptureLifecycle"
+    const val ACTION_STATE_CHANGED = "com.playtranslate.action.CAPTURE_STATE_CHANGED"
 
     /** Process-lifetime suppression of the accessibility-backend floating
      *  icon. Starts true so a boot — the system rebinding the enabled
@@ -123,6 +124,7 @@ object CaptureLifecycle {
         } else {
             // Accessibility — reuse the canonical "PlayTranslate goes inactive" path.
             PlayTranslateAccessibilityService.disable(ctx, "capture_lifecycle_stop")
+            setFloatingIconSuppressed(ctx, true)
             // A borrowed MediaProjection session (startLive's
             // wantMpStreamConsent grant, which the game-audio recorder may
             // also be riding) does NOT die with the accessibility session —
@@ -144,6 +146,7 @@ object CaptureLifecycle {
         // gated off), where the record is still a dead process's.
         SessionMarker.consumeCutShort()
         SessionMarker.markOff(ctx)
+        notifyStateChanged(ctx)
     }
 
     /** Accessibility-backend activate: show the floating icon. Gates on the
@@ -193,7 +196,23 @@ object CaptureLifecycle {
         // Session on ⇒ recording may start (if a warm consent token exists —
         // the recorder never prompts).
         CaptureService.instance?.reconcileGameAudio()
+        notifyStateChanged(ctx)
         return true
+    }
+
+    /** Toggle the app's active state from Android's accessibility button. */
+    fun toggleFromAccessibilityButton(ctx: Context) {
+        if (isActive(ctx)) {
+            deactivate(ctx)
+        } else if (CaptureBackendResolver.active().requiresAccessibilityService) {
+            activateAccessibility(ctx)
+        }
+    }
+
+    private fun notifyStateChanged(ctx: Context) {
+        ctx.sendBroadcast(
+            Intent(ACTION_STATE_CHANGED).setPackage(ctx.packageName)
+        )
     }
 
     /** MediaProjection-backend activate: obtain screen-record consent — capture

@@ -144,6 +144,7 @@ class AnkiAudioPreviewPlayer(
                         )
                     ) {
                         TtsEngine.SpeakResult.Spoken -> null
+                        TtsEngine.SpeakResult.Filtered -> null
                         TtsEngine.SpeakResult.NoEngine -> "No text-to-speech engine is available"
                         is TtsEngine.SpeakResult.LanguageUnsupported ->
                             "Text-to-speech isn't available for ${lang.displayName()}"

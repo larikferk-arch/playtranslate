@@ -83,14 +83,8 @@ internal class LiveAutoTts(
         val groupId = resolvedGroupIndex?.let { "group:$it" } ?: regionKey
         val key = "$displayId:$groupId"
         val batch = selected.mapNotNull { (role, utterance) ->
-            val filteredText = TtsSpeechTextFilter.filter(
-                utterance.text,
-                prefs.ignoreDialogNamesForTts,
-                prefs.ttsIgnoreMinCharacters,
-                prefs.ttsIgnoreMaxCharacters,
-                prefs.ttsIgnoredWords,
-            )
-            if (filteredText.isEmpty()) return@mapNotNull null
+            val filteredText = prefs.filtrarTextoAntesDeFalar(utterance.text)
+            if (filteredText.isBlank()) return@mapNotNull null
             val filteredUtterance = utterance.copy(text = filteredText)
             val signature = "${utterance.lang.name}\u0000${filteredText.replace(WHITESPACE, " ").trim()}"
             if (deduper.shouldSpeak("$key:$role", signature)) filteredUtterance else null
@@ -108,7 +102,7 @@ internal class LiveAutoTts(
     }
 }
 
-/** Filters each spoken line without relying on OCR position or typography. */
+/** Filters speech using the currently saved TTS preferences. */
 internal object TtsSpeechTextFilter {
     fun filter(
         text: String,
@@ -126,35 +120,25 @@ internal object TtsSpeechTextFilter {
             )
         }
 
-        return text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        val withoutIgnoredTerms = ignoredPattern?.replace(text, " ") ?: text
+        return withoutIgnoredTerms.replace("\r\n", "\n").replace('\r', '\n').split('\n')
             .mapNotNull { rawLine ->
                 val line = rawLine.trim()
                 if (line.isEmpty()) return@mapNotNull null
                 if (filterShortUnpunctuatedLines &&
                     line.length in minCharacters..maxCharacters &&
-                    line.none(::isPunctuation)
+                    !line.endsWithAnySentencePunctuation()
                 ) {
                     return@mapNotNull null
                 }
-                val spokenLine = ignoredPattern?.replace(line, " ")
-                    ?.replace(WHITESPACE, " ")
-                    ?.trim()
-                    ?: line
+                val spokenLine = line.replace(WHITESPACE, " ").trim()
                 spokenLine.takeIf(String::isNotEmpty)
             }
             .joinToString("\n")
     }
 
-    private fun isPunctuation(char: Char): Boolean = when (Character.getType(char)) {
-        Character.CONNECTOR_PUNCTUATION.toInt(),
-        Character.DASH_PUNCTUATION.toInt(),
-        Character.START_PUNCTUATION.toInt(),
-        Character.END_PUNCTUATION.toInt(),
-        Character.INITIAL_QUOTE_PUNCTUATION.toInt(),
-        Character.FINAL_QUOTE_PUNCTUATION.toInt(),
-        Character.OTHER_PUNCTUATION.toInt() -> true
-        else -> false
-    }
+    private fun String.endsWithAnySentencePunctuation(): Boolean =
+        endsWith('.') || endsWith('?') || endsWith('!') || endsWith('…')
 
     private val WHITESPACE = Regex("\\s+")
 }

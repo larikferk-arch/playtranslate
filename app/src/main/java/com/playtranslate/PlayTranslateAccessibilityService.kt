@@ -145,6 +145,9 @@ class PlayTranslateAccessibilityService : AccessibilityService() {
         screenshotManager = ScreenshotManager(this)
         serviceInfo = serviceInfo.apply {
             flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
+            }
         }
         // Protected system broadcasts only, so no export flag is required.
         registerReceiver(
@@ -655,6 +658,14 @@ class PlayTranslateAccessibilityService : AccessibilityService() {
 
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+
+    override fun onAccessibilityButtonClicked() {
+        com.playtranslate.capture.CaptureLifecycle.toggleFromAccessibilityButton(this)
+    }
+
+    override fun onAccessibilityButtonClicked(displayId: Int) {
+        com.playtranslate.capture.CaptureLifecycle.toggleFromAccessibilityButton(this)
+    }
     override fun onInterrupt() {
         Log.w(TAG, "onInterrupt")
     }

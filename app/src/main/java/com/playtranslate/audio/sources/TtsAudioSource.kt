@@ -92,6 +92,7 @@ object TtsAudioSource : AudioSource {
 
     private fun TtsEngine.SpeakResult.toPlayOutcome(): PlayOutcome = when (this) {
         TtsEngine.SpeakResult.Spoken -> PlayOutcome.Played
+        TtsEngine.SpeakResult.Filtered -> PlayOutcome.NoResult
         is TtsEngine.SpeakResult.LanguageUnsupported -> PlayOutcome.TtsLanguageUnsupported(engineLabel)
         TtsEngine.SpeakResult.NoEngine -> PlayOutcome.TtsNoEngine
     }

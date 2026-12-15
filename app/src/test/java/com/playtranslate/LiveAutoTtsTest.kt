@@ -22,15 +22,57 @@ class LiveAutoTtsTest {
     }
 
     @Test
-    fun `respects configured minimum and maximum and treats commas as punctuation`() {
+    fun `respects configured minimum and maximum and only sentence-ending punctuation`() {
         assertEquals(
-            "Hi\nHello,\nThis line is outside the maximum",
+            "Hi\nThis line is outside the maximum",
             TtsSpeechTextFilter.filter(
                 "Hi\nHey\nWelcome\nHello,\nThis line is outside the maximum",
                 filterShortUnpunctuatedLines = true,
                 minCharacters = 3,
                 maxCharacters = 7,
                 ignoredWords = "",
+            ),
+        )
+    }
+
+    @Test
+    fun `removes ignored terms before applying line length and punctuation rules`() {
+        assertEquals(
+            "Welcome!",
+            TtsSpeechTextFilter.filter(
+                "V Hi\nZEN Welcome!",
+                filterShortUnpunctuatedLines = true,
+                minCharacters = 1,
+                maxCharacters = 4,
+                ignoredWords = "V, ZEN",
+            ),
+        )
+    }
+
+    @Test
+    fun `only sentence-ending punctuation exempts a short line`() {
+        assertEquals(
+            "Really?\nMaybe…\nDone.",
+            TtsSpeechTextFilter.filter(
+                "Name? trailing\nReally?\nMaybe…\nDone.",
+                filterShortUnpunctuatedLines = true,
+                minCharacters = 1,
+                maxCharacters = 30,
+                ignoredWords = "",
+            ),
+        )
+    }
+
+    @Test
+    fun `returns blank when every term is ignored`() {
+        assertEquals(
+            "",
+            TtsSpeechTextFilter.filter(
+                "V ZEN",
+                filterShortUnpunctuatedLines = false,
+                minCharacters = 1,
+                maxCharacters = 15,
+                ignoredWords = "V, ZEN",
             ),
         )
     }

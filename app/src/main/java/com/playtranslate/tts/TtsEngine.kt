@@ -40,6 +40,9 @@ object TtsEngine {
         /** The word is being spoken. */
         object Spoken : SpeakResult
 
+        /** The saved speech filters removed all of the requested text. */
+        object Filtered : SpeakResult
+
         /** A TTS engine is active but has no voice for the requested language.
          *  [engineLabel] is the engine's human-readable name when known
          *  (e.g. "Speech Services by Google"), otherwise null. */
@@ -142,6 +145,8 @@ object TtsEngine {
          *  picked "Default" for a specific cell. */
         voiceNameOverride: String? = null,
     ): SpeakResult {
+        val filteredText = Prefs(context).filtrarTextoAntesDeFalar(text)
+        if (filteredText.isBlank()) return SpeakResult.Filtered
         val completion: CompletableDeferred<Boolean>? = lock.withLock {
             val savedVoiceName = voiceNameOverride
             var engine = currentEngine(context) ?: return SpeakResult.NoEngine
@@ -169,7 +174,7 @@ object TtsEngine {
             } else {
                 null
             }
-            val queued = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            val queued = engine.speak(filteredText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
             // A rejected enqueue — e.g. text over getMaxSpeechInputLength() —
             // fires no progress callback; settle the awaiter here so it can't
             // hang on an utterance that will never run. The rejection is not
@@ -210,6 +215,8 @@ object TtsEngine {
         /** See [speak]'s `voiceNameOverride`. */
         voiceNameOverride: String? = null,
     ): File? {
+        val filteredText = Prefs(context).filtrarTextoAntesDeFalar(text)
+        if (filteredText.isBlank()) return null
         val handle: SynthHandle = lock.withLock {
             val savedVoiceName = voiceNameOverride
             var engine = currentEngine(context) ?: return null
@@ -226,7 +233,7 @@ object TtsEngine {
             val file = File(dir, "$utteranceId.wav")
             val done = CompletableDeferred<Boolean>()
             synchronized(pending) { pending[utteranceId] = Awaiter(done, null) }
-            val queued = engine.synthesizeToFile(text, Bundle(), file, utteranceId)
+            val queued = engine.synthesizeToFile(filteredText, Bundle(), file, utteranceId)
             // A rejected enqueue fires no progress callback — settle the
             // awaiter here so the await below can't hang.
             if (queued == TextToSpeech.ERROR) {
@@ -306,12 +313,14 @@ object TtsEngine {
      *  voice is asked for there. A null [voice] auditions the language's
      *  default voice. Best-effort; no-op when no engine is available. */
     suspend fun previewVoice(context: Context, voice: Voice?, lang: SourceLangId) {
+        val previewText = Prefs(context).filtrarTextoAntesDeFalar(voiceSampleText(lang))
+        if (previewText.isBlank()) return
         lock.withLock {
             val engine = currentEngine(context) ?: return@withLock
             applyUserRate(context, engine)
             if (voice != null) engine.voice = voice else engine.setLanguage(lang.locale)
             engine.speak(
-                voiceSampleText(lang),
+                previewText,
                 TextToSpeech.QUEUE_FLUSH, null, "pt-tts-preview",
             )
         }
