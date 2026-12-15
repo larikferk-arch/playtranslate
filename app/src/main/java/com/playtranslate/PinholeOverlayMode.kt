@@ -1000,11 +1000,6 @@ class PinholeOverlayMode(
             // and the text of this look that no committed box covers, so
             // growth never covers text that has no box yet.
             val lookGroups = pipeline?.ocrResult?.groups ?: emptyList()
-            val ignoredHeaderIndices = if (prefs.ignoreDialogNamesForTts) {
-                OcrHeaderNameFilter.headerIndices(lookGroups)
-            } else {
-                emptySet()
-            }
             fun growthLimitsFor(committed: List<TextBox>) = GrowthLimits(
                 bounds = if (cropWidth > 0 && cropHeight > 0) Rect(0, 0, cropWidth, cropHeight) else null,
                 avoid = GrowthLimits.unboxedText(lookGroups.map { it.drawBounds }, committed),
@@ -1142,7 +1137,6 @@ class PinholeOverlayMode(
                                 targetChineseVariant = prefs.targetChineseVariant,
                                 groupIndex = group.sourceGroupIndex,
                                 groups = lookGroups,
-                                ignoredHeaderIndices = ignoredHeaderIndices,
                             )
                         }
                     }

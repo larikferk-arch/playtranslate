@@ -153,11 +153,10 @@ class CaptureService : Service() {
         targetChineseVariant: com.playtranslate.language.ChineseScriptVariant,
         groupIndex: Int?,
         groups: List<OcrManager.OcrGroup>,
-        ignoredHeaderIndices: Set<Int>,
     ) {
         liveAutoTts.translationCompleted(
             displayId, regionKey, sourceText, translatedText, sourceLang, targetLangCode,
-            targetChineseVariant, groupIndex, groups, ignoredHeaderIndices,
+            targetChineseVariant, groupIndex, groups,
         )
     }
 

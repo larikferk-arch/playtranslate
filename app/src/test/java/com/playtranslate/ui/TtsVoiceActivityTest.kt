@@ -8,6 +8,8 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.audio.RecordingPlayer
@@ -789,5 +791,34 @@ class TtsVoiceActivityTest {
         page.finish()
         val reopened = open()
         assertTrue(reopened.autoPlayOn(R.id.rowIgnoreDialogNames))
+    }
+
+    @Test fun `line-filter settings default to 1 and 15 and persist changes immediately`() {
+        val page = open()
+        val min = page.findViewById<Slider>(R.id.ttsMinCharactersSlider)
+        val max = page.findViewById<Slider>(R.id.ttsMaxCharactersSlider)
+        val words = page.findViewById<TextInputEditText>(R.id.ttsIgnoredWords)
+
+        assertEquals(1f, min.value)
+        assertEquals(15f, max.value)
+        assertEquals(1, prefs.ttsIgnoreMinCharacters)
+        assertEquals(15, prefs.ttsIgnoreMaxCharacters)
+        assertEquals("", prefs.ttsIgnoredWords)
+
+        min.value = 4f
+        max.value = 22f
+        words.setText("V, ZEN")
+        assertEquals(4, prefs.ttsIgnoreMinCharacters)
+        assertEquals(22, prefs.ttsIgnoreMaxCharacters)
+        assertEquals("V, ZEN", prefs.ttsIgnoredWords)
+
+        page.finish()
+        val reopened = open()
+        assertEquals(4f, reopened.findViewById<Slider>(R.id.ttsMinCharactersSlider).value)
+        assertEquals(22f, reopened.findViewById<Slider>(R.id.ttsMaxCharactersSlider).value)
+        assertEquals(
+            "V, ZEN",
+            reopened.findViewById<TextInputEditText>(R.id.ttsIgnoredWords).text.toString(),
+        )
     }
 }

@@ -4867,7 +4867,11 @@
     <string name="tts_auto_play_translation_title">Translation</string>
     <string name="tts_auto_play_translation_subtitle">When a translation finishes, including auto-translate</string>
     <string name="tts_ignore_dialog_names_title">Ignore names above dialogue bubbles</string>
-    <string name="tts_ignore_dialog_names_subtitle">Skip small, single-line speaker names above dialogue</string>
+    <string name="tts_ignore_dialog_names_subtitle">Skip short lines without punctuation</string>
+    <string name="tts_min_characters">Minimum characters: %1$d</string>
+    <string name="tts_max_characters">Maximum characters: %1$d</string>
+    <string name="tts_ignored_words_title">Words to ignore</string>
+    <string name="tts_ignored_words_hint">Comma-separated, e.g. V, ZEN</string>
 
     <!-- Scale labels under the speed slider: multiplier notation for the
          slow edge (2x slower) and fast edge (2x faster), plus the dot mark

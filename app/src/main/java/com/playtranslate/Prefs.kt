@@ -506,10 +506,25 @@ class Prefs internal constructor(
         get() = sp.getBoolean(KEY_AUTO_PLAY_TRANSLATION, false)
         set(v) = sp.edit { putBoolean(KEY_AUTO_PLAY_TRANSLATION, v) }
 
-    /** Excludes compact speaker-name headers from live auto-TTS. */
+    /** Enables the configured short, unpunctuated line filter for live auto-TTS. */
     var ignoreDialogNamesForTts: Boolean
         get() = sp.getBoolean(KEY_IGNORE_DIALOG_NAMES_FOR_TTS, false)
         set(v) = sp.edit { putBoolean(KEY_IGNORE_DIALOG_NAMES_FOR_TTS, v) }
+
+    /** Inclusive lower bound for lines filtered from live auto-TTS. */
+    var ttsIgnoreMinCharacters: Int
+        get() = sp.getInt(KEY_TTS_IGNORE_MIN_CHARACTERS, 1).coerceIn(1, 20)
+        set(v) = sp.edit { putInt(KEY_TTS_IGNORE_MIN_CHARACTERS, v.coerceIn(1, 20)) }
+
+    /** Inclusive upper bound for lines filtered from live auto-TTS. */
+    var ttsIgnoreMaxCharacters: Int
+        get() = sp.getInt(KEY_TTS_IGNORE_MAX_CHARACTERS, 15).coerceIn(1, 40)
+        set(v) = sp.edit { putInt(KEY_TTS_IGNORE_MAX_CHARACTERS, v.coerceIn(1, 40)) }
+
+    /** Comma-separated whole words removed from live auto-TTS, case-insensitively. */
+    var ttsIgnoredWords: String
+        get() = sp.getString(KEY_TTS_IGNORED_WORDS, "").orEmpty()
+        set(v) = sp.edit { putString(KEY_TTS_IGNORED_WORDS, v) }
 
     /**
      * Set of displays the user has selected to translate. Insertion order
@@ -2557,6 +2572,9 @@ class Prefs internal constructor(
         const val KEY_TTS_READ_MODE                     = "tts_read_mode"
         private const val KEY_AUTO_PLAY_TRANSLATION      = "auto_play_translation"
         private const val KEY_IGNORE_DIALOG_NAMES_FOR_TTS = "ignore_dialog_names_for_tts"
+        private const val KEY_TTS_IGNORE_MIN_CHARACTERS  = "tts_ignore_min_characters"
+        private const val KEY_TTS_IGNORE_MAX_CHARACTERS  = "tts_ignore_max_characters"
+        private const val KEY_TTS_IGNORED_WORDS          = "tts_ignored_words"
         /** The capture's boxes switch before it became a value of [KEY_CAPTURE_OVERLAY_MODE]. */
         private const val LEGACY_CAPTURE_BOXES_KEY        = "capture_boxes_enabled"
         private const val KEY_SETTINGS_SCROLL_Y        = "settings_scroll_y"

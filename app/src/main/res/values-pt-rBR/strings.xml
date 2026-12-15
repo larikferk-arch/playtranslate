@@ -2145,7 +2145,15 @@
 
     <string name="tts_ignore_dialog_names_title">Ignorar nomes acima dos balões de diálogo</string>
 
-    <string name="tts_ignore_dialog_names_subtitle">Ignora nomes pequenos em uma linha acima dos balões</string>
+    <string name="tts_ignore_dialog_names_subtitle">Ignora linhas curtas sem pontuação</string>
+
+    <string name="tts_min_characters">Mínimo de caracteres: %1$d</string>
+
+    <string name="tts_max_characters">Máximo de caracteres: %1$d</string>
+
+    <string name="tts_ignored_words_title">Palavras ignoradas na leitura</string>
+
+    <string name="tts_ignored_words_hint">Separadas por vírgula, ex.: V, ZEN</string>
 
     <string name="tts_no_engine_dialog_title">Sem conversão de texto em voz</string>
 

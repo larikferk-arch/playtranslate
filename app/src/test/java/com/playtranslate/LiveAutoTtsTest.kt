@@ -1,6 +1,5 @@
 package com.playtranslate
 
-import android.graphics.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,53 +8,59 @@ import org.junit.Test
 class LiveAutoTtsTest {
 
     @Test
-    fun `filters a compact one-line header above aligned dialogue`() {
-        val groups = listOf(
-            group("Mira", Rect(10, 10, 50, 20)),
-            group("We should leave now.", Rect(11, 22, 180, 42)),
+    fun `filters only lines within the configured range that have no punctuation`() {
+        assertEquals(
+            "This is a sentence!\nThis line is longer than fifteen characters",
+            TtsSpeechTextFilter.filter(
+                "Mira\nThis is a sentence!\nThis line is longer than fifteen characters",
+                filterShortUnpunctuatedLines = true,
+                minCharacters = 1,
+                maxCharacters = 15,
+                ignoredWords = "",
+            ),
         )
-
-        assertEquals(setOf(0), OcrHeaderNameFilter.headerIndices(groups))
     }
 
     @Test
-    fun `keeps a short dialogue line when its font is not smaller`() {
-        val groups = listOf(
-            group("Go!", Rect(10, 10, 35, 20)),
-            group("Wait.", Rect(10, 22, 55, 32)),
+    fun `respects configured minimum and maximum and treats commas as punctuation`() {
+        assertEquals(
+            "Hi\nHello,\nThis line is outside the maximum",
+            TtsSpeechTextFilter.filter(
+                "Hi\nHey\nWelcome\nHello,\nThis line is outside the maximum",
+                filterShortUnpunctuatedLines = true,
+                minCharacters = 3,
+                maxCharacters = 7,
+                ignoredWords = "",
+            ),
         )
-
-        assertTrue(OcrHeaderNameFilter.headerIndices(groups).isEmpty())
     }
 
     @Test
-    fun `keeps sentence-ending and unaligned short text`() {
-        val punctuated = listOf(
-            group("Mira?", Rect(10, 10, 50, 20)),
-            group("What happened?", Rect(10, 22, 180, 42)),
+    fun `ignores configured words without regard to case or matching inside other words`() {
+        assertEquals(
+            "Hello there!\nVendor stays",
+            TtsSpeechTextFilter.filter(
+                "V hello ZEN there!\nVendor stays\nZEN",
+                filterShortUnpunctuatedLines = false,
+                minCharacters = 1,
+                maxCharacters = 15,
+                ignoredWords = " V, zen ",
+            ),
         )
-        val unaligned = listOf(
-            group("Mira", Rect(10, 10, 50, 20)),
-            group("We should leave now.", Rect(40, 22, 180, 42)),
-        )
-
-        assertTrue(OcrHeaderNameFilter.headerIndices(punctuated).isEmpty())
-        assertTrue(OcrHeaderNameFilter.headerIndices(unaligned).isEmpty())
     }
 
     @Test
-    fun `keeps multiline headers and headers too far above dialogue`() {
-        val multiline = listOf(
-            group("Mira\nCaptain", Rect(10, 10, 50, 20), lines = listOf("Mira", "Captain")),
-            group("We should leave now.", Rect(10, 22, 180, 42)),
+    fun `ignored words apply even when short-line filtering is disabled`() {
+        assertEquals(
+            "Wait!",
+            TtsSpeechTextFilter.filter(
+                "Mira\nWait!",
+                filterShortUnpunctuatedLines = false,
+                minCharacters = 1,
+                maxCharacters = 15,
+                ignoredWords = "Mira",
+            ),
         )
-        val distant = listOf(
-            group("Mira", Rect(10, 10, 50, 20)),
-            group("We should leave now.", Rect(10, 40, 180, 60)),
-        )
-
-        assertTrue(OcrHeaderNameFilter.headerIndices(multiline).isEmpty())
-        assertTrue(OcrHeaderNameFilter.headerIndices(distant).isEmpty())
     }
 
     @Test
@@ -67,17 +72,4 @@ class LiveAutoTtsTest {
         assertTrue(deduper.shouldSpeak("0:group:1", "updated"))
         assertTrue(deduper.shouldSpeak("0:group:2", "original"))
     }
-
-    private fun group(
-        text: String,
-        bounds: Rect,
-        lines: List<String> = listOf(text),
-    ): OcrManager.OcrGroup =
-        OcrManager.OcrGroup(
-            text = text,
-            bounds = Rect(bounds),
-            lines = lines.mapIndexed { index, line ->
-                OcrManager.LineBox(line, Rect(bounds), groupIndex = index)
-            },
-        )
 }

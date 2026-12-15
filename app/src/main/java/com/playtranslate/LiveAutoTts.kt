@@ -1,7 +1,6 @@
 package com.playtranslate
 
 import android.content.Context
-import android.graphics.Rect
 import android.util.Log
 import com.playtranslate.audio.AudioRequest
 import com.playtranslate.audio.PronunciationPlayer
@@ -55,7 +54,6 @@ internal class LiveAutoTts(
         targetChineseVariant: ChineseScriptVariant,
         groupIndex: Int?,
         groups: List<OcrManager.OcrGroup>,
-        ignoredHeaderIndices: Set<Int>,
     ) {
         if (!prefs.autoPlayTranslation || sourceText.isBlank() || translatedText.isBlank()) return
 
@@ -63,9 +61,6 @@ internal class LiveAutoTts(
         val resolvedGroupIndex = groupIndex ?: groups.indexOfFirst {
             it.text.trim() == sourceText.trim()
         }.takeIf { it >= 0 }
-        if (prefs.ignoreDialogNamesForTts &&
-            resolvedGroupIndex != null && resolvedGroupIndex in ignoredHeaderIndices
-        ) return
         val original = sourceText.trim().takeIf(String::isNotEmpty)?.let { Utterance(it, sourceLang) }
         val targetId = if (targetLangCode == ChineseScriptVariant.BACKEND_CODE) {
             SourceLangId.fromCode(targetChineseVariant.code)
@@ -87,10 +82,19 @@ internal class LiveAutoTts(
 
         val groupId = resolvedGroupIndex?.let { "group:$it" } ?: regionKey
         val key = "$displayId:$groupId"
-        val batch = selected.filter { (role, utterance) ->
-            val signature = "${utterance.lang.name}\u0000${utterance.text.replace(WHITESPACE, " ").trim()}"
-            deduper.shouldSpeak("$key:$role", signature)
-        }.map { it.second }
+        val batch = selected.mapNotNull { (role, utterance) ->
+            val filteredText = TtsSpeechTextFilter.filter(
+                utterance.text,
+                prefs.ignoreDialogNamesForTts,
+                prefs.ttsIgnoreMinCharacters,
+                prefs.ttsIgnoreMaxCharacters,
+                prefs.ttsIgnoredWords,
+            )
+            if (filteredText.isEmpty()) return@mapNotNull null
+            val filteredUtterance = utterance.copy(text = filteredText)
+            val signature = "${utterance.lang.name}\u0000${filteredText.replace(WHITESPACE, " ").trim()}"
+            if (deduper.shouldSpeak("$key:$role", signature)) filteredUtterance else null
+        }
         if (batch.isEmpty()) return
         val sent = queue.trySend(batch)
         if (sent.isFailure) {
@@ -104,50 +108,55 @@ internal class LiveAutoTts(
     }
 }
 
-/** Identifies compact, smaller-font one-line OCR blocks that label the dialogue below. */
-internal object OcrHeaderNameFilter {
-    fun headerIndices(groups: List<OcrManager.OcrGroup>): Set<Int> {
-        val candidates = groups.mapIndexedNotNull { index, group ->
-            val line = group.lines.singleOrNull() ?: return@mapIndexedNotNull null
-            val text = line.text.trim()
-            if (text.isEmpty() || text.length > 20 || text.contains('\n') ||
-                text.last() in SENTENCE_ENDING_PUNCTUATION
-            ) {
-                return@mapIndexedNotNull null
-            }
-            Candidate(index, line.bounds)
+/** Filters each spoken line without relying on OCR position or typography. */
+internal object TtsSpeechTextFilter {
+    fun filter(
+        text: String,
+        filterShortUnpunctuatedLines: Boolean,
+        minCharacters: Int,
+        maxCharacters: Int,
+        ignoredWords: String,
+    ): String {
+        val ignoredTerms = ignoredWords.split(',')
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+        val ignoredPattern = ignoredTerms.takeIf { it.isNotEmpty() }?.let { terms ->
+            Regex(
+                "(?iu)(?<![\\p{L}\\p{N}_])(?:${terms.joinToString("|") { Regex.escape(it) }})(?![\\p{L}\\p{N}_])"
+            )
         }
 
-        return candidates.filter { header ->
-            val headerHeight = header.bounds.height()
-            val headerBottom = header.bounds.bottom
-            val next = groups.indices
-                .asSequence()
-                .filter { it != header.index }
-                .mapNotNull { index ->
-                    val line = groups[index].lines.firstOrNull() ?: return@mapNotNull null
-                    if (line.bounds.top <= header.bounds.top) return@mapNotNull null
-                    index to line.bounds
+        return text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+            .mapNotNull { rawLine ->
+                val line = rawLine.trim()
+                if (line.isEmpty()) return@mapNotNull null
+                if (filterShortUnpunctuatedLines &&
+                    line.length in minCharacters..maxCharacters &&
+                    line.none(::isPunctuation)
+                ) {
+                    return@mapNotNull null
                 }
-                .minByOrNull { (_, bounds) -> bounds.top }
-                ?: return@filter false
-            val (nextIndex, nextBounds) = next
-            val nextHeight = nextBounds.height()
-            val gap = nextBounds.top - headerBottom
-            val alignmentTolerance = maxOf(6f, minOf(headerHeight, nextHeight) * 0.5f)
-            val immediateGap = maxOf(4f, minOf(headerHeight, nextHeight) * 0.75f)
-
-            nextHeight > 0 && headerHeight > 0 &&
-                kotlin.math.abs(header.bounds.left - nextBounds.left) <= alignmentTolerance &&
-                gap >= 0 && gap <= immediateGap &&
-                headerHeight < nextHeight * 0.8f &&
-                nextIndex != header.index
-        }.mapTo(linkedSetOf()) { it.index }
+                val spokenLine = ignoredPattern?.replace(line, " ")
+                    ?.replace(WHITESPACE, " ")
+                    ?.trim()
+                    ?: line
+                spokenLine.takeIf(String::isNotEmpty)
+            }
+            .joinToString("\n")
     }
 
-    private data class Candidate(val index: Int, val bounds: Rect)
+    private fun isPunctuation(char: Char): Boolean = when (Character.getType(char)) {
+        Character.CONNECTOR_PUNCTUATION.toInt(),
+        Character.DASH_PUNCTUATION.toInt(),
+        Character.START_PUNCTUATION.toInt(),
+        Character.END_PUNCTUATION.toInt(),
+        Character.INITIAL_QUOTE_PUNCTUATION.toInt(),
+        Character.FINAL_QUOTE_PUNCTUATION.toInt(),
+        Character.OTHER_PUNCTUATION.toInt() -> true
+        else -> false
+    }
 
-    private val SENTENCE_ENDING_PUNCTUATION = setOf('.', '?', '!', '。', '？', '！', '…')
+    private val WHITESPACE = Regex("\\s+")
 }
 
 /** Suppresses unchanged speech for each live region while allowing changed text through. */

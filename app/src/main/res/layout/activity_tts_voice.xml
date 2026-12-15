@@ -98,6 +98,78 @@
                     <include layout="@layout/settings_row_switch"
                         android:id="@+id/rowIgnoreDialogNames" />
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="?attr/ptDivider" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="16dp">
+
+                        <TextView
+                            android:id="@+id/tvTtsMinCharacters"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/ttsMinCharactersSlider"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:valueFrom="1"
+                            android:valueTo="20"
+                            android:stepSize="1"
+                            android:value="1"
+                            app:labelBehavior="gone"
+                            app:minTouchTargetSize="48dp"
+                            app:thumbColor="?attr/ptAccent"
+                            app:trackColorActive="?attr/ptAccent"
+                            app:trackColorInactive="?attr/ptOutline" />
+
+                        <TextView
+                            android:id="@+id/tvTtsMaxCharacters"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/ttsMaxCharactersSlider"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:valueFrom="1"
+                            android:valueTo="40"
+                            android:stepSize="1"
+                            android:value="15"
+                            app:labelBehavior="gone"
+                            app:minTouchTargetSize="48dp"
+                            app:thumbColor="?attr/ptAccent"
+                            app:trackColorActive="?attr/ptAccent"
+                            app:trackColorInactive="?attr/ptOutline" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/tts_ignored_words_title">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/ttsIgnoredWords"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="@string/tts_ignored_words_hint"
+                                android:inputType="textCapSentences|textMultiLine"
+                                android:maxLines="2"
+                                android:imeOptions="actionDone" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                    </LinearLayout>
+
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>

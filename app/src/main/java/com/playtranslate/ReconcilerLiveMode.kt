@@ -512,11 +512,6 @@ class ReconcilerLiveMode(
             }
 
             val groups = pipeline?.ocrResult?.groups ?: emptyList()
-            val ignoredHeaderIndices = if (prefs.ignoreDialogNamesForTts) {
-                OcrHeaderNameFilter.headerIndices(groups)
-            } else {
-                emptySet()
-            }
 
             // Reconcile in text space; then the sentence-gated typewriter
             // dispatch. Prefix substitution (in-place sentence-granularity
@@ -671,7 +666,6 @@ class ReconcilerLiveMode(
                                     targetChineseVariant = recordPrefs.targetChineseVariant,
                                     groupIndex = groupIndex,
                                     groups = groups,
-                                    ignoredHeaderIndices = ignoredHeaderIndices,
                                 )
                             }
                         }

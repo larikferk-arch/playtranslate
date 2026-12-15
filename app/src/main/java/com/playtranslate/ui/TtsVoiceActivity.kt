@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -20,6 +21,8 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.applyEdgeToEdge
@@ -63,8 +66,8 @@ import kotlinx.coroutines.launch
  * ([Prefs.autoPlayWords], [Prefs.autoPlayOriginal],
  * [Prefs.autoPlayTranslation]): each is one setting for every game language,
  * saved when it is flipped. [Prefs.ttsReadMode] chooses what the results
- * page and overlay speak, and is shared across languages. Speaker-name
- * filtering for Auto-TTS is also configured here.
+ * page and overlay speak, and is shared across languages. The line and
+ * ignored-word filters for Auto-TTS are also configured here.
  *
  * Under both lists is the Imported recordings group
  * ([ImportedRecordingsSection]): an `android.db` file of human recordings
@@ -200,13 +203,42 @@ class TtsVoiceActivity : AppCompatActivity() {
             R.string.tts_ignore_dialog_names_title, R.string.tts_ignore_dialog_names_subtitle,
             prefs.ignoreDialogNamesForTts,
         ) { prefs.ignoreDialogNamesForTts = it }
+        bindTtsLineFilter()
 
         recordings = ImportedRecordingsSection(this, findViewById(R.id.recordingRows)) {
             pickRecordings.launch(arrayOf("*/*"))
         }
-
         loadDeviceVoices()
         loadService()
+    }
+
+    private fun bindTtsLineFilter() {
+        val minLabel = findViewById<TextView>(R.id.tvTtsMinCharacters)
+        val maxLabel = findViewById<TextView>(R.id.tvTtsMaxCharacters)
+        val minSlider = findViewById<Slider>(R.id.ttsMinCharactersSlider)
+        val maxSlider = findViewById<Slider>(R.id.ttsMaxCharactersSlider)
+        minSlider.value = prefs.ttsIgnoreMinCharacters.toFloat()
+        maxSlider.value = prefs.ttsIgnoreMaxCharacters.toFloat()
+        fun renderMin(value: Int) {
+            minLabel.text = getString(R.string.tts_min_characters, value)
+        }
+        fun renderMax(value: Int) {
+            maxLabel.text = getString(R.string.tts_max_characters, value)
+        }
+        renderMin(minSlider.value.toInt())
+        renderMax(maxSlider.value.toInt())
+        minSlider.addOnChangeListener { _, value, _ ->
+            prefs.ttsIgnoreMinCharacters = value.toInt()
+            renderMin(value.toInt())
+        }
+        maxSlider.addOnChangeListener { _, value, _ ->
+            prefs.ttsIgnoreMaxCharacters = value.toInt()
+            renderMax(value.toInt())
+        }
+
+        val ignoredWords = findViewById<TextInputEditText>(R.id.ttsIgnoredWords)
+        ignoredWords.setText(prefs.ttsIgnoredWords)
+        ignoredWords.doAfterTextChanged { prefs.ttsIgnoredWords = it?.toString().orEmpty() }
     }
 
     private fun renderReadModeChoices() {
