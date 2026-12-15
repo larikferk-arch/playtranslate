@@ -4866,6 +4866,8 @@
          mode as soon as a manual or automatic translation finishes. -->
     <string name="tts_auto_play_translation_title">Translation</string>
     <string name="tts_auto_play_translation_subtitle">When a translation finishes, including auto-translate</string>
+    <string name="tts_ignore_dialog_names_title">Ignore names above dialogue bubbles</string>
+    <string name="tts_ignore_dialog_names_subtitle">Skip small, single-line speaker names above dialogue</string>
 
     <!-- Scale labels under the speed slider: multiplier notation for the
          slow edge (2x slower) and fast edge (2x faster), plus the dot mark

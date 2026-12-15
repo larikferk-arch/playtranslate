@@ -512,6 +512,11 @@ class ReconcilerLiveMode(
             }
 
             val groups = pipeline?.ocrResult?.groups ?: emptyList()
+            val ignoredHeaderIndices = if (prefs.ignoreDialogNamesForTts) {
+                OcrHeaderNameFilter.headerIndices(groups)
+            } else {
+                emptySet()
+            }
 
             // Reconcile in text space; then the sentence-gated typewriter
             // dispatch. Prefix substitution (in-place sentence-granularity
@@ -651,6 +656,26 @@ class ReconcilerLiveMode(
                 onPartial = { partial ->
                     cachedBoxes = kept + partial
                     showBoxes(kept + partial, groups)
+                    if (presenter.flavor == OverlayFlavor.TRANSLATION) {
+                        partial.forEachIndexed { index, box ->
+                            if (box.translatedText.isNotEmpty()) {
+                                val region = toTranslate.getOrNull(index) ?: return@forEachIndexed
+                                val groupIndex = region.group?.let(groups::indexOf)?.takeIf { it >= 0 }
+                                service.speakLiveTranslation(
+                                    displayId = displayId,
+                                    regionKey = "${box.bounds.left}:${box.bounds.top}",
+                                    sourceText = box.sourceText,
+                                    translatedText = box.translatedText,
+                                    sourceLang = recordSrc,
+                                    targetLangCode = recordTgt,
+                                    targetChineseVariant = recordPrefs.targetChineseVariant,
+                                    groupIndex = groupIndex,
+                                    groups = groups,
+                                    ignoredHeaderIndices = ignoredHeaderIndices,
+                                )
+                            }
+                        }
+                    }
                 },
                 // The reader's translations, for the regions it would
                 // translate anyway, and only where a region's text is its

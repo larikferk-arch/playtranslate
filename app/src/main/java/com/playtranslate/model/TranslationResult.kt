@@ -193,6 +193,9 @@ data class TranslationResult(
      *  edit of the source clears it with the provenance: the groups are no
      *  longer what is on show. */
     val groupTexts: List<String>? = null,
+    /** Live translation overlays deliver Auto-TTS through their serialized
+     *  speech queue, so the results binder must not start a competing read. */
+    val autoTtsHandledByLiveQueue: Boolean = false,
     /** The screen text [originalText] was cut from
      *  ([com.playtranslate.translation.SentenceScreenText]): what this
      *  result's one text is translated within, by the page's own

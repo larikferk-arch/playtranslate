@@ -770,4 +770,24 @@ class TtsVoiceActivityTest {
         assertFalse("off is saved the same way", prefs.autoPlayWords)
         assertTrue(prefs.autoPlayOriginal)
     }
+
+    @Test fun `dialog-name filtering is a settings switch and defaults off`() {
+        val page = open()
+        val row = page.autoPlayRow(R.id.rowIgnoreDialogNames)
+
+        assertEquals(
+            ctx.getString(R.string.tts_ignore_dialog_names_title),
+            row.findViewById<TextView>(R.id.tvRowTitle).text.toString(),
+        )
+        assertFalse(row.findViewById<MaterialSwitch>(R.id.switchRowToggle).isChecked)
+        assertFalse(prefs.ignoreDialogNamesForTts)
+
+        row.performClick()
+        assertTrue(prefs.ignoreDialogNamesForTts)
+        assertTrue(row.findViewById<MaterialSwitch>(R.id.switchRowToggle).isChecked)
+
+        page.finish()
+        val reopened = open()
+        assertTrue(reopened.autoPlayOn(R.id.rowIgnoreDialogNames))
+    }
 }

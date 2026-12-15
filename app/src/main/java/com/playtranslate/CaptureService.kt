@@ -141,6 +141,25 @@ class CaptureService : Service() {
     // ── Coroutines ────────────────────────────────────────────────────────
 
     internal val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val liveAutoTts by lazy { LiveAutoTts(this, serviceScope) }
+
+    internal fun speakLiveTranslation(
+        displayId: Int,
+        regionKey: String,
+        sourceText: String,
+        translatedText: String,
+        sourceLang: SourceLangId,
+        targetLangCode: String,
+        targetChineseVariant: com.playtranslate.language.ChineseScriptVariant,
+        groupIndex: Int?,
+        groups: List<OcrManager.OcrGroup>,
+        ignoredHeaderIndices: Set<Int>,
+    ) {
+        liveAutoTts.translationCompleted(
+            displayId, regionKey, sourceText, translatedText, sourceLang, targetLangCode,
+            targetChineseVariant, groupIndex, groups, ignoredHeaderIndices,
+        )
+    }
 
     // ── Region session ───────────────────────────────────────────────────
     //
@@ -3246,6 +3265,7 @@ class CaptureService : Service() {
         screenshotPath: () -> String?,
         ocrProvenance: OcrProvenance? = null,
         backendDisplayName: String? = null,
+        autoTtsHandledByLiveQueue: Boolean = false,
     ) {
         if (!panelEmissions.isNew(displayId, texts, backendDisplayName)) return
         // The JPEG write runs only past the dedup.
@@ -3262,6 +3282,7 @@ class CaptureService : Service() {
             ocrProvenance = ocrProvenance,
             langContext = Prefs(this).langContext(),
             groupTexts = texts.unitTexts,
+            autoTtsHandledByLiveQueue = autoTtsHandledByLiveQueue,
         ))
     }
 

@@ -2143,6 +2143,10 @@
 
     <string name="tts_auto_play_translation_subtitle">Quando uma tradução terminar, inclusive na tradução automática</string>
 
+    <string name="tts_ignore_dialog_names_title">Ignorar nomes acima dos balões de diálogo</string>
+
+    <string name="tts_ignore_dialog_names_subtitle">Ignora nomes pequenos em uma linha acima dos balões</string>
+
     <string name="tts_no_engine_dialog_title">Sem conversão de texto em voz</string>
 
     <string name="tts_no_engine_dialog_message">Nenhum mecanismo de conversão de texto em voz está disponível para ler as palavras em voz alta. Instale um — ou, se o seu dispositivo já tiver um, ative-o nas configurações do Android.</string>

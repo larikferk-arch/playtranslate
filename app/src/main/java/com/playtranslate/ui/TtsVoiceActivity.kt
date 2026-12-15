@@ -63,7 +63,8 @@ import kotlinx.coroutines.launch
  * ([Prefs.autoPlayWords], [Prefs.autoPlayOriginal],
  * [Prefs.autoPlayTranslation]): each is one setting for every game language,
  * saved when it is flipped. [Prefs.ttsReadMode] chooses what the results
- * page and overlay speak, and is shared across languages.
+ * page and overlay speak, and is shared across languages. Speaker-name
+ * filtering for Auto-TTS is also configured here.
  *
  * Under both lists is the Imported recordings group
  * ([ImportedRecordingsSection]): an `android.db` file of human recordings
@@ -194,6 +195,11 @@ class TtsVoiceActivity : AppCompatActivity() {
             R.string.tts_auto_play_translation_title, R.string.tts_auto_play_translation_subtitle,
             prefs.autoPlayTranslation,
         ) { prefs.autoPlayTranslation = it }
+        bindAutoPlayRow(
+            R.id.rowIgnoreDialogNames,
+            R.string.tts_ignore_dialog_names_title, R.string.tts_ignore_dialog_names_subtitle,
+            prefs.ignoreDialogNamesForTts,
+        ) { prefs.ignoreDialogNamesForTts = it }
 
         recordings = ImportedRecordingsSection(this, findViewById(R.id.recordingRows)) {
             pickRecordings.launch(arrayOf("*/*"))

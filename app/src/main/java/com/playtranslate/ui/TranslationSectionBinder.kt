@@ -579,7 +579,9 @@ class TranslationSectionBinder(
         )
         translationCredited = credit != null && !picking
         applyTranslationServiceGear()
-        if (!picking && !retranslating && autoTtsResult !== result) {
+        if (!picking && !retranslating && !result.autoTtsHandledByLiveQueue &&
+            autoTtsResult !== result
+        ) {
             autoTtsResult = result
             autoPlayTranslation(result)
         }

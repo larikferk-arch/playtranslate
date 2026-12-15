@@ -92,6 +92,7 @@ class TranslationPresenter(
                 )
             },
             backendDisplayName = OverlayToolkit.panelBackendLabel(anchors),
+            autoTtsHandledByLiveQueue = true,
         )
     }
 

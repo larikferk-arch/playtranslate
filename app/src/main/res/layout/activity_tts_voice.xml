@@ -93,6 +93,11 @@
                     <include layout="@layout/settings_row_switch"
                         android:id="@+id/rowAutoPlayTranslation" />
 
+                    <include layout="@layout/settings_row_divider" />
+
+                    <include layout="@layout/settings_row_switch"
+                        android:id="@+id/rowIgnoreDialogNames" />
+
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>

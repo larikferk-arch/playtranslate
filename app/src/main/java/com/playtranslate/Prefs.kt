@@ -506,6 +506,11 @@ class Prefs internal constructor(
         get() = sp.getBoolean(KEY_AUTO_PLAY_TRANSLATION, false)
         set(v) = sp.edit { putBoolean(KEY_AUTO_PLAY_TRANSLATION, v) }
 
+    /** Excludes compact speaker-name headers from live auto-TTS. */
+    var ignoreDialogNamesForTts: Boolean
+        get() = sp.getBoolean(KEY_IGNORE_DIALOG_NAMES_FOR_TTS, false)
+        set(v) = sp.edit { putBoolean(KEY_IGNORE_DIALOG_NAMES_FOR_TTS, v) }
+
     /**
      * Set of displays the user has selected to translate. Insertion order
      * is preserved (LinkedHashSet) so "primary" disambiguators (hotkey
@@ -2551,6 +2556,7 @@ class Prefs internal constructor(
         private const val KEY_AUTO_PLAY_ORIGINAL         = "auto_play_original"
         const val KEY_TTS_READ_MODE                     = "tts_read_mode"
         private const val KEY_AUTO_PLAY_TRANSLATION      = "auto_play_translation"
+        private const val KEY_IGNORE_DIALOG_NAMES_FOR_TTS = "ignore_dialog_names_for_tts"
         /** The capture's boxes switch before it became a value of [KEY_CAPTURE_OVERLAY_MODE]. */
         private const val LEGACY_CAPTURE_BOXES_KEY        = "capture_boxes_enabled"
         private const val KEY_SETTINGS_SCROLL_Y        = "settings_scroll_y"

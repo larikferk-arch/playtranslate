@@ -1000,6 +1000,11 @@ class PinholeOverlayMode(
             // and the text of this look that no committed box covers, so
             // growth never covers text that has no box yet.
             val lookGroups = pipeline?.ocrResult?.groups ?: emptyList()
+            val ignoredHeaderIndices = if (prefs.ignoreDialogNamesForTts) {
+                OcrHeaderNameFilter.headerIndices(lookGroups)
+            } else {
+                emptySet()
+            }
             fun growthLimitsFor(committed: List<TextBox>) = GrowthLimits(
                 bounds = if (cropWidth > 0 && cropHeight > 0) Rect(0, 0, cropWidth, cropHeight) else null,
                 avoid = GrowthLimits.unboxedText(lookGroups.map { it.drawBounds }, committed),
@@ -1123,6 +1128,25 @@ class PinholeOverlayMode(
                     val partial = placeholders.filledFrom(service.translationsAtOnce(farTexts, reader))
                     val anyUnfilled = partial.any { it.translatedText.isEmpty() }
 
+                    fun speakCompleted(boxes: List<TextBox>) {
+                        boxes.forEachIndexed { index, box ->
+                            if (box.translatedText.isEmpty()) return@forEachIndexed
+                            val group = placeGroups.getOrNull(index) ?: return@forEachIndexed
+                            service.speakLiveTranslation(
+                                displayId = displayId,
+                                regionKey = "${box.bounds.left}:${box.bounds.top}",
+                                sourceText = box.sourceText,
+                                translatedText = box.translatedText,
+                                sourceLang = prefs.sourceLangId,
+                                targetLangCode = prefs.targetLang,
+                                targetChineseVariant = prefs.targetChineseVariant,
+                                groupIndex = group.sourceGroupIndex,
+                                groups = lookGroups,
+                                ignoredHeaderIndices = ignoredHeaderIndices,
+                            )
+                        }
+                    }
+
                     // Puts [boxes], this look's placeholders as they now stand,
                     // in place of the look's previous ones at the end of
                     // cachedBoxes, and shows exactly that.
@@ -1132,6 +1156,7 @@ class PinholeOverlayMode(
                         showOverlayAndCapture(
                             placed, cropLeft, cropTop, screenshotW, screenshotH, growthLimitsFor(placed),
                         )
+                        speakCompleted(boxes)
                     }
 
                     val merged = (cachedBoxes ?: emptyList()) + partial
@@ -1139,6 +1164,7 @@ class PinholeOverlayMode(
                     showOverlayAndCapture(
                         merged, cropLeft, cropTop, screenshotW, screenshotH, growthLimitsFor(merged),
                     )
+                    speakCompleted(partial)
 
                     // Recording backend: the boxes filled here (cache hits,
                     // the reader's translations that came with the OCR) never
@@ -1716,6 +1742,7 @@ class PinholeOverlayMode(
             displayId, OverlayToolkit.panelTexts(boxes), screenshotPath,
             ocrProvenance = panelProvenance,
             backendDisplayName = OverlayToolkit.panelBackendLabel(boxes),
+            autoTtsHandledByLiveQueue = true,
         )
     }
 
