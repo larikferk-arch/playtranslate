@@ -143,6 +143,10 @@ class CaptureService : Service() {
     internal val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val liveAutoTts by lazy { LiveAutoTts(this, serviceScope) }
 
+    internal fun speakLiveTranslations(items: List<LiveAutoTts.Item>) {
+        liveAutoTts.translationsCompleted(items)
+    }
+
     internal fun speakLiveTranslation(
         displayId: Int,
         regionKey: String,
@@ -153,10 +157,16 @@ class CaptureService : Service() {
         targetChineseVariant: com.playtranslate.language.ChineseScriptVariant,
         groupIndex: Int?,
         groups: List<OcrManager.OcrGroup>,
+        top: Int = 0,
+        left: Int = 0,
     ) {
-        liveAutoTts.translationCompleted(
-            displayId, regionKey, sourceText, translatedText, sourceLang, targetLangCode,
-            targetChineseVariant, groupIndex, groups,
+        liveAutoTts.translationsCompleted(
+            listOf(
+                LiveAutoTts.Item(
+                    displayId, regionKey, sourceText, translatedText, sourceLang, targetLangCode,
+                    targetChineseVariant, groupIndex, groups, top, left,
+                )
+            )
         )
     }
 
@@ -3081,6 +3091,7 @@ class CaptureService : Service() {
                     CaptureBackendResolver.activeOverlayUi?.ownChromeRects(displayId).orEmpty()
                 } else emptyList(),
                 noTextMemo = noTextMemo,
+                textFilter = TranslationTextFilter.paramsFrom(prefs),
             )
             // A completed pass — a null result means "nothing to translate",
             // which is also an answer — ends the startup card's narration.
@@ -3733,7 +3744,17 @@ class CaptureService : Service() {
                 ),
             )
             readerTranslations = reading.translations
-            val ocrResult = reading.ocr
+            val filteredOcrResult = reading.ocr?.let {
+                val filtered = TranslationTextFilter.filterResult(
+                    it, TranslationTextFilter.paramsFrom(Prefs(this@CaptureService)), rawH, top,
+                )
+                if (filtered !== it) {
+                    readerTranslations?.cancel()
+                    readerTranslations = null
+                }
+                filtered.takeIf { r -> r.groups.isNotEmpty() }
+            }
+            val ocrResult = filteredOcrResult
             if (BuildConfig.DEBUG && Prefs(this@CaptureService).debugSaveOcrSeed) {
                 OcrSeedWriter.writeSeed(this@CaptureService, bitmap, ocrResult)
             }

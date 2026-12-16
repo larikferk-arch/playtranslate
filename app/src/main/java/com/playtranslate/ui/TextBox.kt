@@ -17,7 +17,7 @@ data class TextBox(
     /** Bounding box in original bitmap pixel coordinates. */
     val bounds: Rect,
     /** Average color of the game content behind this box (ARGB). */
-    val bgColor: Int = Color.argb(200, 0, 0, 0),
+    val bgColor: Int = Color.argb(255, 0, 0, 0),
     /** Text color — estimated from game text or chosen for contrast. */
     val textColor: Int = Color.WHITE,
     /** Number of OCR lines in this group (for skeleton placeholders). */
@@ -93,6 +93,10 @@ data class TextBox(
      *  detection flickers; in place, a box's drawn rect only ever grows
      *  (see the content-match branch of classifyOcrResults). */
     val drawBounds: Rect = bounds,
+    /** Cell rects covering the original letter pixels, relative to [bounds]
+     *  (Smart Clean mode). Empty when not computed; the view then falls back
+     *  to a solid box so the original text is still covered. */
+    val eraseRects: List<Rect> = emptyList(),
 ) {
 
     /** Refresh the stored score with a fresh identical-text read: replace

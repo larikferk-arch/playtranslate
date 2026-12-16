@@ -1123,11 +1123,13 @@ class PinholeOverlayMode(
                     val partial = placeholders.filledFrom(service.translationsAtOnce(farTexts, reader))
                     val anyUnfilled = partial.any { it.translatedText.isEmpty() }
 
+                    // Speak ALL valid boxes of this look once translation is
+                    // complete; the queue sorts them top-to-bottom.
                     fun speakCompleted(boxes: List<TextBox>) {
-                        boxes.forEachIndexed { index, box ->
-                            if (box.translatedText.isEmpty()) return@forEachIndexed
-                            val group = placeGroups.getOrNull(index) ?: return@forEachIndexed
-                            service.speakLiveTranslation(
+                        val items = boxes.mapIndexedNotNull { index, box ->
+                            if (box.translatedText.isEmpty()) return@mapIndexedNotNull null
+                            val group = placeGroups.getOrNull(index) ?: return@mapIndexedNotNull null
+                            LiveAutoTts.Item(
                                 displayId = displayId,
                                 regionKey = "${box.bounds.left}:${box.bounds.top}",
                                 sourceText = box.sourceText,
@@ -1137,8 +1139,11 @@ class PinholeOverlayMode(
                                 targetChineseVariant = prefs.targetChineseVariant,
                                 groupIndex = group.sourceGroupIndex,
                                 groups = lookGroups,
+                                top = box.bounds.top,
+                                left = box.bounds.left,
                             )
                         }
+                        if (items.isNotEmpty()) service.speakLiveTranslations(items)
                     }
 
                     // Puts [boxes], this look's placeholders as they now stand,
@@ -1150,7 +1155,6 @@ class PinholeOverlayMode(
                         showOverlayAndCapture(
                             placed, cropLeft, cropTop, screenshotW, screenshotH, growthLimitsFor(placed),
                         )
-                        speakCompleted(boxes)
                     }
 
                     val merged = (cachedBoxes ?: emptyList()) + partial
@@ -1158,7 +1162,7 @@ class PinholeOverlayMode(
                     showOverlayAndCapture(
                         merged, cropLeft, cropTop, screenshotW, screenshotH, growthLimitsFor(merged),
                     )
-                    speakCompleted(partial)
+                    if (!anyUnfilled) speakCompleted(partial)
 
                     // Recording backend: the boxes filled here (cache hits,
                     // the reader's translations that came with the OCR) never
@@ -1194,6 +1198,7 @@ class PinholeOverlayMode(
                             service, placeholders, farTexts, reader, shown = partial,
                         ) { boxes -> showPlaced(boxes) }
                         showPlaced(translated)
+                        speakCompleted(translated)
                         // Freshly translated boxes only: the boxes filled in
                         // the first paint already recorded (gate dedupe would
                         // absorb a double, but don't lean on it).
@@ -1752,26 +1757,10 @@ class PinholeOverlayMode(
         slants: List<Triple<Float, Float, Float>> = emptyList(),
         /** Per-box drawn rect ([TextBox.drawBounds]); the matched rect when absent. */
         drawBounds: List<Rect> = emptyList(),
-    ): List<TextBox> {
-        val colorScale = 4
-        val colorRef = raw.scale(raw.width / colorScale, raw.height / colorScale, false)
-        val colors: List<Pair<Int, Int>>
-        try {
-            colors = OverlayToolkit.sampleGroupColors(colorRef, bounds, left, top, colorScale)
-        } finally {
-            colorRef.recycle()
-        }
-        return bounds.mapIndexed { idx, rect ->
-            val (bg, tc) = colors.getOrElse(idx) { Pair(Color.argb(224, 0, 0, 0), Color.WHITE) }
-            val orient = orientations.getOrElse(idx) { com.playtranslate.language.TextOrientation.HORIZONTAL }
-            val align = alignments.getOrElse(idx) { com.playtranslate.language.TextAlignment.LEFT }
-            val (ang, ow, oh) = slants.getOrElse(idx) { Triple(0f, 0f, 0f) }
-            TextBox("", rect, bg, tc, lineCounts.getOrElse(idx) { 1 },
-                sourceText = texts.getOrElse(idx) { "" }, orientation = orient, alignment = align,
-                angleDeg = ang, orientedWidth = ow, orientedHeight = oh,
-                drawBounds = drawBounds.getOrElse(idx) { rect })
-        }
-    }
+    ): List<TextBox> = OverlayToolkit.buildPlaceholderBoxes(
+        texts, bounds, lineCounts, raw, left, top,
+        orientations, alignments, emptyList(), slants, drawBounds,
+    )
 
     // ── Utility ─────────────────────────────────────────────────────────
 

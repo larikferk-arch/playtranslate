@@ -548,6 +548,229 @@
                     <include layout="@layout/settings_row_switch"
                         android:id="@+id/rowAutoCopy" />
 
+                    <include layout="@layout/settings_row_divider" />
+
+                    <!-- Box appearance: Smart Clean / Solid / Rounded -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingVertical="@dimen/pt_row_v_padding">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_overlay_box_style_title"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/settings_overlay_box_style_subtitle"
+                            style="@style/Text.PT.RowSubtitle" />
+
+                        <FrameLayout
+                            android:id="@+id/overlayBoxStyleToggleContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp" />
+                    </LinearLayout>
+
+                    <include layout="@layout/settings_row_divider" />
+
+                    <!-- Box opacity -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingVertical="@dimen/pt_row_v_padding">
+
+                        <TextView
+                            android:id="@+id/tvOverlayOpacityLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderOverlayOpacity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:valueFrom="0"
+                            android:valueTo="100"
+                            android:stepSize="1"
+                            android:value="100"
+                            app:labelBehavior="gone"
+                            app:minTouchTargetSize="48dp"
+                            app:thumbColor="?attr/ptAccent"
+                            app:trackColorActive="?attr/ptAccent"
+                            app:trackColorInactive="?attr/ptOutline" />
+                    </LinearLayout>
+
+                    <include layout="@layout/settings_row_divider" />
+
+                    <!-- Overlay font -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingVertical="@dimen/pt_row_v_padding">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_overlay_font_title"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/settings_overlay_font_subtitle"
+                            style="@style/Text.PT.RowSubtitle" />
+
+                        <FrameLayout
+                            android:id="@+id/overlayFontToggleContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp" />
+                    </LinearLayout>
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Screen safe zone -->
+            <include layout="@layout/settings_group_header"
+                android:id="@+id/headerSafeZone" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/ptCard"
+                app:cardCornerRadius="@dimen/pt_radius"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/ptDivider"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/pt_row_h_padding"
+                    android:paddingVertical="@dimen/pt_row_v_padding">
+
+                    <TextView
+                        android:id="@+id/tvSafeZoneTop"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        style="@style/Text.PT.RowTitle" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderSafeZoneTop"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0"
+                        android:valueTo="20"
+                        android:stepSize="1"
+                        android:value="0"
+                        app:labelBehavior="gone"
+                        app:minTouchTargetSize="48dp"
+                        app:thumbColor="?attr/ptAccent"
+                        app:trackColorActive="?attr/ptAccent"
+                        app:trackColorInactive="?attr/ptOutline" />
+
+                    <TextView
+                        android:id="@+id/tvSafeZoneBottom"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        style="@style/Text.PT.RowTitle" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderSafeZoneBottom"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0"
+                        android:valueTo="20"
+                        android:stepSize="1"
+                        android:value="0"
+                        app:labelBehavior="gone"
+                        app:minTouchTargetSize="48dp"
+                        app:thumbColor="?attr/ptAccent"
+                        app:trackColorActive="?attr/ptAccent"
+                        app:trackColorInactive="?attr/ptOutline" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Translation filter -->
+            <include layout="@layout/settings_group_header"
+                android:id="@+id/headerTranslationFilter" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/ptCard"
+                app:cardCornerRadius="@dimen/pt_radius"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/ptDivider"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <include layout="@layout/settings_row_switch"
+                        android:id="@+id/rowTranslationFilterEnabled" />
+
+                    <include layout="@layout/settings_row_divider" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingVertical="@dimen/pt_row_v_padding">
+
+                        <TextView
+                            android:id="@+id/tvTranslationFilterMaxChars"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderTranslationFilterMaxChars"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:valueFrom="1"
+                            android:valueTo="30"
+                            android:stepSize="1"
+                            android:value="15"
+                            app:labelBehavior="gone"
+                            app:minTouchTargetSize="48dp"
+                            app:thumbColor="?attr/ptAccent"
+                            app:trackColorActive="?attr/ptAccent"
+                            app:trackColorInactive="?attr/ptOutline" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/settings_translation_filter_words_title">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etTranslationIgnoredWords"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="@string/settings_translation_filter_words_hint"
+                                android:inputType="textCapSentences|textMultiLine"
+                                android:maxLines="3"
+                                android:imeOptions="actionDone" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

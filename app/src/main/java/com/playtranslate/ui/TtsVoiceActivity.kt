@@ -203,6 +203,16 @@ class TtsVoiceActivity : AppCompatActivity() {
             R.string.tts_ignore_dialog_names_title, R.string.tts_ignore_dialog_names_subtitle,
             prefs.ignoreDialogNamesForTts,
         ) { prefs.ignoreDialogNamesForTts = it }
+        bindAutoPlayRow(
+            R.id.rowTtsOnlyNewMessages,
+            R.string.tts_only_new_messages_title, R.string.tts_only_new_messages_subtitle,
+            prefs.ttsOnlyNewMessages,
+        ) { prefs.ttsOnlyNewMessages = it }
+        bindAutoPlayRow(
+            R.id.rowTtsPauseBetween,
+            R.string.tts_pause_between_title, R.string.tts_pause_between_subtitle,
+            prefs.ttsPauseBetweenBubbles,
+        ) { prefs.ttsPauseBetweenBubbles = it }
         bindTtsLineFilter()
 
         recordings = ImportedRecordingsSection(this, findViewById(R.id.recordingRows)) {
@@ -239,6 +249,19 @@ class TtsVoiceActivity : AppCompatActivity() {
         val ignoredWords = findViewById<TextInputEditText>(R.id.ttsIgnoredWords)
         ignoredWords.setText(prefs.ttsIgnoredWords)
         ignoredWords.doAfterTextChanged { prefs.ttsIgnoredWords = it?.toString().orEmpty() }
+
+        val pauseLabel = findViewById<TextView>(R.id.tvTtsPauseMs)
+        val pauseSlider = findViewById<Slider>(R.id.ttsPauseSlider)
+        pauseSlider.value = prefs.ttsPauseMs.coerceIn(100, 2000).toFloat()
+        fun renderPause(ms: Int) {
+            pauseLabel.text = getString(R.string.tts_pause_ms, ms / 1000f)
+        }
+        renderPause(pauseSlider.value.toInt())
+        pauseSlider.addOnChangeListener { _, value, _ ->
+            val ms = value.toInt().coerceIn(100, 2000)
+            prefs.ttsPauseMs = ms
+            renderPause(ms)
+        }
     }
 
     private fun renderReadModeChoices() {

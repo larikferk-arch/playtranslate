@@ -194,14 +194,100 @@ object OverlayToolkit {
             val st = (bounds.top + cropTop) / colorScale
             val sr = (bounds.right + cropLeft) / colorScale
             val sb = (bounds.bottom + cropTop) / colorScale
-            val bgColor = averageColor(colorRef,
-                sl - buffer, st - buffer, sr + buffer, sb + buffer,
-                excludeInner = Rect(sl, st, sr, sb))
-            val textColor = if (colorLuminance(bgColor) > 128)
+            // Dominant color INSIDE the bubble: the interior holds both the
+            // bubble fill and the original glyph pixels, so the most frequent
+            // quantized color is the bubble background. Sampling the ring
+            // outside mixed in the chat/wallpaper and gave the wrong fill.
+            var bgColor = dominantInnerColor(colorRef, sl, st, sr, sb)
+            if (bgColor == 0) {
+                bgColor = averageColor(colorRef,
+                    sl - buffer, st - buffer, sr + buffer, sb + buffer,
+                    excludeInner = Rect(sl, st, sr, sb))
+            }
+            val opaqueBg = Color.argb(255, Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor))
+            val textColor = if (colorLuminance(opaqueBg) > 128)
                 Color.BLACK else Color.WHITE
-            Pair(bgColor, textColor)
+            Pair(opaqueBg, textColor)
         }
     }
+
+    /** Most frequent quantized color inside (l, t, r, b), averaged back to
+     *  full precision over its own pixels. 0 when the rect has no pixels. */
+    private fun dominantInnerColor(bitmap: Bitmap, l: Int, t: Int, r: Int, b: Int): Int {
+        val left = l.coerceIn(0, bitmap.width - 1)
+        val top = t.coerceIn(0, bitmap.height - 1)
+        val right = r.coerceIn(left + 1, bitmap.width)
+        val bottom = b.coerceIn(top + 1, bitmap.height)
+        val stepX = ((right - left) / 48).coerceAtLeast(1)
+        val stepY = ((bottom - top) / 48).coerceAtLeast(1)
+        val buckets = IntArray(4096)
+        val rSum = LongArray(4096); val gSum = LongArray(4096); val bSum = LongArray(4096)
+        for (y in top until bottom step stepY) {
+            for (x in left until right step stepX) {
+                val p = bitmap[x, y]
+                val rv = Color.red(p); val gv = Color.green(p); val bv = Color.blue(p)
+                val key = ((rv shr 4) shl 8) or ((gv shr 4) shl 4) or (bv shr 4)
+                buckets[key]++
+                rSum[key] += rv; gSum[key] += gv; bSum[key] += bv
+            }
+        }
+        var best = 0
+        for (i in buckets.indices) if (buckets[i] > buckets[best]) best = i
+        val n = buckets[best]
+        if (n == 0) return 0
+        return Color.rgb((rSum[best] / n).toInt(), (gSum[best] / n).toInt(), (bSum[best] / n).toInt())
+    }
+
+    /**
+     * Detect the original letter pixels inside [bounds] (contrast against the
+     * bubble's [bgColor]) and return the cell rects that cover them, relative
+     * to the bounds origin. The overlay's Smart Clean mode paints these cells
+     * with the bubble color so only the original letters disappear and the
+     * translation reads as native game text.
+     */
+    fun computeTextEraseRects(
+        raw: Bitmap,
+        bounds: Rect,
+        cropLeft: Int, cropTop: Int,
+        bgColor: Int,
+    ): List<Rect> {
+        if (bounds.width() <= 0 || bounds.height() <= 0) return emptyList()
+        val bgR = Color.red(bgColor); val bgG = Color.green(bgColor); val bgB = Color.blue(bgColor)
+        val left = bounds.left.coerceAtLeast(0)
+        val top = bounds.top.coerceAtLeast(0)
+        val right = bounds.right.coerceAtMost(raw.width - cropLeft)
+        val bottom = bounds.bottom.coerceAtMost(raw.height - cropTop)
+        if (left >= right || top >= bottom) return emptyList()
+        val cell = ((minOf(bounds.width(), bounds.height()) / 32).coerceIn(2, 6))
+        val out = ArrayList<Rect>()
+        var y = top
+        while (y < bottom && out.size < MAX_ERASE_RECTS) {
+            var runStart = -1
+            var x = left
+            while (x <= right && out.size < MAX_ERASE_RECTS) {
+                var isText = false
+                if (x < right) {
+                    val p = raw[x + cropLeft, y + cropTop]
+                    val dist = kotlin.math.abs(Color.red(p) - bgR) +
+                        kotlin.math.abs(Color.green(p) - bgG) +
+                        kotlin.math.abs(Color.blue(p) - bgB)
+                    isText = dist > TEXT_CONTRAST_THRESHOLD
+                }
+                if (isText && runStart < 0) {
+                    runStart = x
+                } else if (!isText && runStart >= 0) {
+                    out += Rect(runStart - bounds.left, y - bounds.top, (x + cell).coerceAtMost(right) - bounds.left, (y + cell).coerceAtMost(bottom) - bounds.top)
+                    runStart = -1
+                }
+                x += cell
+            }
+            y += cell
+        }
+        return out
+    }
+
+    private const val TEXT_CONTRAST_THRESHOLD = 90
+    private const val MAX_ERASE_RECTS = 4096
 
     private fun colorLuminance(color: Int): Double {
         return 0.299 * Color.red(color) +
@@ -756,6 +842,7 @@ object OverlayToolkit {
         excludeRect: Rect? = null,
         blackoutRects: List<Rect> = emptyList(),
         noTextMemo: NoTextMemo? = null,
+        textFilter: TranslationTextFilter.Params? = null,
     ): OcrPipelineRead {
         val crop = computeOcrCrop(raw.width, raw.height, activeRegion, statusBarHeight)
         val needsCrop = crop.top > 0 || crop.left > 0 || crop.bottom < raw.height || crop.right < raw.width
@@ -803,6 +890,19 @@ object OverlayToolkit {
                     translations = null
                 }
                 ocrResult = kept
+            }
+            if (textFilter != null && ocrResult != null) {
+                val kept = TranslationTextFilter.filterResult(
+                    ocrResult, textFilter, raw.height, crop.top,
+                )
+                // Dropping groups re-indexes the rest: reader translations
+                // keyed by old group ids no longer line up, so fall back to
+                // local translation (same rule as the excludeRect drop).
+                if (kept !== ocrResult && translations != null) {
+                    translations.cancel()
+                    translations = null
+                }
+                ocrResult = kept.takeIf { it.groups.isNotEmpty() }
             }
             val sourceLang = SourceLanguageProfiles[request.sourceLangId].translationCode
             val dedupKey = ocrResult?.fullText
@@ -968,6 +1068,8 @@ object OverlayToolkit {
         slants: List<Triple<Float, Float, Float>> = emptyList(),
         /** Per-box drawn rect ([TextBox.drawBounds]); the matched rect when absent. */
         drawBounds: List<Rect> = emptyList(),
+        /** Pre-compute Smart Clean letter cells from [raw]. */
+        computeEraseRects: Boolean = true,
     ): List<TextBox> {
         val colorScale = 4
         val colorRef = raw.scale(raw.width / colorScale, raw.height / colorScale, false)
@@ -978,16 +1080,20 @@ object OverlayToolkit {
             colorRef.recycle()
         }
         return bounds.mapIndexed { idx, rect ->
-            val (bg, tc) = colors.getOrElse(idx) { Pair(Color.argb(224, 0, 0, 0), Color.WHITE) }
+            val (bg, tc) = colors.getOrElse(idx) { Pair(Color.argb(255, 0, 0, 0), Color.WHITE) }
             val orient = orientations.getOrElse(idx) { TextOrientation.HORIZONTAL }
             val align = alignments.getOrElse(idx) { TextAlignment.LEFT }
             val (cMin, cMean) = confidences.getOrElse(idx) { -1f to -1f }
             val (ang, ow, oh) = slants.getOrElse(idx) { Triple(0f, 0f, 0f) }
+            val eraseRects = if (computeEraseRects) {
+                computeTextEraseRects(raw, rect, left, top, bg)
+            } else emptyList()
             TextBox("", rect, bg, tc, lineCounts.getOrElse(idx) { 1 },
                 sourceText = texts.getOrElse(idx) { "" }, orientation = orient, alignment = align,
                 angleDeg = ang, orientedWidth = ow, orientedHeight = oh,
                 sourceConfMin = cMin, sourceConfMean = cMean,
-                drawBounds = drawBounds.getOrElse(idx) { rect })
+                drawBounds = drawBounds.getOrElse(idx) { rect },
+                eraseRects = eraseRects)
         }
     }
 

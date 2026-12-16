@@ -33,15 +33,20 @@ import androidx.core.graphics.scale
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import com.playtranslate.BuildConfig
 import com.playtranslate.cloud.PtCloudService
 import com.playtranslate.CaptureService
 import com.playtranslate.OcrManager
 import com.playtranslate.OcrTokenScope
+import com.playtranslate.OverlayBoxStyle
+import com.playtranslate.OverlayFontChoice
 import com.playtranslate.OverlayMode
 import com.playtranslate.OverlaySurface
 import com.playtranslate.PlayTranslateAccessibilityService
@@ -157,6 +162,8 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
         setGroupHeader(R.id.headerAutoTranslate, R.string.settings_header_auto_translate)
         setGroupHeader(R.id.headerCaptureDisplay, R.string.settings_header_capture_display)
         setGroupHeader(R.id.headerOverlay, R.string.settings_header_overlay)
+        setGroupHeader(R.id.headerSafeZone, R.string.settings_header_safe_zone)
+        setGroupHeader(R.id.headerTranslationFilter, R.string.settings_translation_filter_header)
 
         setupAutoTranslateSection()
         setupOverlaySection()
@@ -433,6 +440,111 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
             prefs.autoCopyOriginal = checked
         }
         rowAutoCopy.setOnClickListener { switchAutoCopy.toggle() }
+
+        // -- Box appearance: Smart Clean / Solid / Rounded --
+        val styleLabels = listOf(
+            getString(R.string.settings_overlay_style_smart_clean) to OverlayBoxStyle.SMART_CLEAN,
+            getString(R.string.settings_overlay_style_solid) to OverlayBoxStyle.SOLID,
+            getString(R.string.settings_overlay_style_rounded) to OverlayBoxStyle.ROUNDED,
+        )
+        buildPillToggle(
+            container = findViewById(R.id.overlayBoxStyleToggleContainer),
+            options = styleLabels,
+            selected = prefs.overlayBoxStyle,
+            onSelect = { style ->
+                prefs.overlayBoxStyle = style
+                if (CaptureService.instance?.isLive == true) CaptureService.instance?.stopLive()
+            },
+        )
+
+        // -- Box opacity 0..100% --
+        val opacityLabel = findViewById<TextView>(R.id.tvOverlayOpacityLabel)
+        val opacitySlider = findViewById<Slider>(R.id.sliderOverlayOpacity)
+        fun renderOpacity(percent: Int) {
+            opacityLabel.text = getString(R.string.settings_overlay_opacity, percent)
+        }
+        opacitySlider.value = prefs.overlayOpacityPercent.toFloat()
+        renderOpacity(prefs.overlayOpacityPercent)
+        opacitySlider.addOnChangeListener { _, value, _ ->
+            val percent = value.toInt().coerceIn(0, 100)
+            prefs.overlayOpacityPercent = percent
+            renderOpacity(percent)
+            if (CaptureService.instance?.isLive == true) CaptureService.instance?.stopLive()
+        }
+
+        // -- Overlay font family --
+        val fontLabels = listOf(
+            getString(R.string.settings_overlay_font_default) to OverlayFontChoice.DEFAULT,
+            getString(R.string.settings_overlay_font_condensed) to OverlayFontChoice.ROBOTO_CONDENSED,
+            getString(R.string.settings_overlay_font_light) to OverlayFontChoice.SANS_SERIF_LIGHT,
+        )
+        buildPillToggle(
+            container = findViewById(R.id.overlayFontToggleContainer),
+            options = fontLabels,
+            selected = prefs.overlayFontChoice,
+            onSelect = { font ->
+                prefs.overlayFontChoice = font
+                if (CaptureService.instance?.isLive == true) CaptureService.instance?.stopLive()
+            },
+        )
+
+        // -- Screen safe zone (top / bottom percent ignored by OCR) --
+        val safeTopLabel = findViewById<TextView>(R.id.tvSafeZoneTop)
+        val safeTopSlider = findViewById<Slider>(R.id.sliderSafeZoneTop)
+        val safeBottomLabel = findViewById<TextView>(R.id.tvSafeZoneBottom)
+        val safeBottomSlider = findViewById<Slider>(R.id.sliderSafeZoneBottom)
+        fun renderSafeTop(value: Int) {
+            safeTopLabel.text = getString(R.string.settings_safe_zone_top, value)
+        }
+        fun renderSafeBottom(value: Int) {
+            safeBottomLabel.text = getString(R.string.settings_safe_zone_bottom, value)
+        }
+        safeTopSlider.value = prefs.safeZoneTopPercent.toFloat()
+        safeBottomSlider.value = prefs.safeZoneBottomPercent.toFloat()
+        renderSafeTop(prefs.safeZoneTopPercent)
+        renderSafeBottom(prefs.safeZoneBottomPercent)
+        safeTopSlider.addOnChangeListener { _, value, _ ->
+            val p = value.toInt().coerceIn(0, 20)
+            prefs.safeZoneTopPercent = p
+            renderSafeTop(p)
+        }
+        safeBottomSlider.addOnChangeListener { _, value, _ ->
+            val p = value.toInt().coerceIn(0, 20)
+            prefs.safeZoneBottomPercent = p
+            renderSafeBottom(p)
+        }
+
+        // -- Translation filter (ignore names/short unpunctuated blocks) --
+        val rowFilterEnabled = findViewById<View>(R.id.rowTranslationFilterEnabled)
+        rowFilterEnabled.findViewById<TextView>(R.id.tvRowTitle).setText(
+            R.string.settings_translation_filter_enabled_title,
+        )
+        rowFilterEnabled.findViewById<TextView>(R.id.tvRowSubtitle).apply {
+            setText(R.string.settings_translation_filter_enabled_subtitle)
+            isVisible = true
+        }
+        val switchFilterEnabled = rowFilterEnabled.findViewById<MaterialSwitch>(R.id.switchRowToggle)
+        switchFilterEnabled.isChecked = prefs.translationFilterEnabled
+        switchFilterEnabled.setOnCheckedChangeListener { _, checked ->
+            prefs.translationFilterEnabled = checked
+        }
+        rowFilterEnabled.setOnClickListener { switchFilterEnabled.toggle() }
+
+        val maxCharsLabel = findViewById<TextView>(R.id.tvTranslationFilterMaxChars)
+        val maxCharsSlider = findViewById<Slider>(R.id.sliderTranslationFilterMaxChars)
+        fun renderMaxChars(value: Int) {
+            maxCharsLabel.text = getString(R.string.settings_translation_filter_max_chars, value)
+        }
+        maxCharsSlider.value = prefs.translationFilterMaxChars.toFloat()
+        renderMaxChars(prefs.translationFilterMaxChars)
+        maxCharsSlider.addOnChangeListener { _, value, _ ->
+            val v = value.toInt().coerceIn(1, 30)
+            prefs.translationFilterMaxChars = v
+            renderMaxChars(v)
+        }
+        val ignoredWords = findViewById<TextInputEditText>(R.id.etTranslationIgnoredWords)
+        ignoredWords.setText(prefs.translationIgnoredWords)
+        ignoredWords.doAfterTextChanged { prefs.translationIgnoredWords = it?.toString().orEmpty() }
     }
 
     /** The furigana filter only runs on a Japanese source (OcrManager's call

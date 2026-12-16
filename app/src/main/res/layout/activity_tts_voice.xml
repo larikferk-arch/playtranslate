@@ -98,10 +98,49 @@
                     <include layout="@layout/settings_row_switch"
                         android:id="@+id/rowIgnoreDialogNames" />
 
+                    <include layout="@layout/settings_row_divider" />
+
+                    <include layout="@layout/settings_row_switch"
+                        android:id="@+id/rowTtsOnlyNewMessages" />
+
+                    <include layout="@layout/settings_row_divider" />
+
+                    <include layout="@layout/settings_row_switch"
+                        android:id="@+id/rowTtsPauseBetween" />
+
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
                         android:background="?attr/ptDivider" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="8dp">
+
+                        <TextView
+                            android:id="@+id/tvTtsPauseMs"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/ttsPauseSlider"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:valueFrom="100"
+                            android:valueTo="2000"
+                            android:stepSize="100"
+                            android:value="300"
+                            app:labelBehavior="gone"
+                            app:minTouchTargetSize="48dp"
+                            app:thumbColor="?attr/ptAccent"
+                            app:trackColorActive="?attr/ptAccent"
+                            app:trackColorInactive="?attr/ptOutline" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"

@@ -536,6 +536,73 @@ class Prefs internal constructor(
             ttsIgnoredWords,
         )
 
+    /** Speak only messages not spoken before (short read history). */
+    var ttsOnlyNewMessages: Boolean
+        get() = sp.getBoolean(KEY_TTS_ONLY_NEW_MESSAGES, true)
+        set(v) = sp.edit { putBoolean(KEY_TTS_ONLY_NEW_MESSAGES, v) }
+
+    /** Pause between the spoken bubbles of one capture. */
+    var ttsPauseBetweenBubbles: Boolean
+        get() = sp.getBoolean(KEY_TTS_PAUSE_BETWEEN, false)
+        set(v) = sp.edit { putBoolean(KEY_TTS_PAUSE_BETWEEN, v) }
+
+    /** Pause length in milliseconds, 100..2000. */
+    var ttsPauseMs: Int
+        get() = sp.getInt(KEY_TTS_PAUSE_MS, 300).coerceIn(100, 2000)
+        set(v) = sp.edit { putInt(KEY_TTS_PAUSE_MS, v.coerceIn(100, 2000)) }
+
+    /** Master switch for the pre-translation word/name filter (OCR groups). */
+    var translationFilterEnabled: Boolean
+        get() = sp.getBoolean(KEY_TRANSLATION_FILTER_ENABLED, true)
+        set(v) = sp.edit { putBoolean(KEY_TRANSLATION_FILTER_ENABLED, v) }
+
+    /** Ignore unpunctuated OCR groups with at most this many characters. */
+    var translationFilterMaxChars: Int
+        get() = sp.getInt(
+            KEY_TRANSLATION_FILTER_MAX_CHARS,
+            TranslationTextFilter.MAX_CHARS_DEFAULT,
+        ).coerceIn(TranslationTextFilter.MAX_CHARS_MIN, TranslationTextFilter.MAX_CHARS_MAX)
+        set(v) = sp.edit {
+            putInt(
+                KEY_TRANSLATION_FILTER_MAX_CHARS,
+                v.coerceIn(TranslationTextFilter.MAX_CHARS_MIN, TranslationTextFilter.MAX_CHARS_MAX),
+            )
+        }
+
+    /** Comma- or newline-separated names/words ignored by translation and overlay. */
+    var translationIgnoredWords: String
+        get() = sp.getString(KEY_TRANSLATION_IGNORED_WORDS, "").orEmpty()
+        set(v) = sp.edit { putString(KEY_TRANSLATION_IGNORED_WORDS, v) }
+
+    /** How overlay boxes paint their background. */
+    var overlayBoxStyle: OverlayBoxStyle
+        get() = enumPref(KEY_OVERLAY_BOX_STYLE, OverlayBoxStyle.entries, OverlayBoxStyle.SOLID)
+        set(v) = sp.edit { putString(KEY_OVERLAY_BOX_STYLE, v.name) }
+
+    /** Overlay box opacity, percent (0..100, default 100 = solid). */
+    var overlayOpacityPercent: Int
+        get() = sp.getInt(KEY_OVERLAY_OPACITY, 100).coerceIn(0, 100)
+        set(v) = sp.edit { putInt(KEY_OVERLAY_OPACITY, v.coerceIn(0, 100)) }
+
+    /** Font family for overlay translation text. */
+    var overlayFontChoice: OverlayFontChoice
+        get() = enumPref(KEY_OVERLAY_FONT, OverlayFontChoice.entries, OverlayFontChoice.DEFAULT)
+        set(v) = sp.edit { putString(KEY_OVERLAY_FONT, v.name) }
+
+    /** Percent of the top of the screen ignored by OCR (0..20). */
+    var safeZoneTopPercent: Int
+        get() = sp.getInt(KEY_SAFE_ZONE_TOP, 0).coerceIn(0, TranslationTextFilter.SAFE_ZONE_MAX_PERCENT)
+        set(v) = sp.edit {
+            putInt(KEY_SAFE_ZONE_TOP, v.coerceIn(0, TranslationTextFilter.SAFE_ZONE_MAX_PERCENT))
+        }
+
+    /** Percent of the bottom of the screen ignored by OCR (0..20). */
+    var safeZoneBottomPercent: Int
+        get() = sp.getInt(KEY_SAFE_ZONE_BOTTOM, 0).coerceIn(0, TranslationTextFilter.SAFE_ZONE_MAX_PERCENT)
+        set(v) = sp.edit {
+            putInt(KEY_SAFE_ZONE_BOTTOM, v.coerceIn(0, TranslationTextFilter.SAFE_ZONE_MAX_PERCENT))
+        }
+
     /**
      * Set of displays the user has selected to translate. Insertion order
      * is preserved (LinkedHashSet) so "primary" disambiguators (hotkey
@@ -2585,6 +2652,17 @@ class Prefs internal constructor(
         private const val KEY_TTS_IGNORE_MIN_CHARACTERS  = "tts_ignore_min_characters"
         private const val KEY_TTS_IGNORE_MAX_CHARACTERS  = "tts_ignore_max_characters"
         private const val KEY_TTS_IGNORED_WORDS          = "tts_ignored_words"
+        private const val KEY_TTS_ONLY_NEW_MESSAGES      = "tts_only_new_messages"
+        private const val KEY_TTS_PAUSE_BETWEEN          = "tts_pause_between_bubbles"
+        private const val KEY_TTS_PAUSE_MS               = "tts_pause_ms"
+        private const val KEY_TRANSLATION_FILTER_ENABLED = "translation_filter_enabled"
+        private const val KEY_TRANSLATION_FILTER_MAX_CHARS = "translation_filter_max_chars"
+        private const val KEY_TRANSLATION_IGNORED_WORDS  = "translation_ignored_words"
+        private const val KEY_OVERLAY_BOX_STYLE          = "overlay_box_style"
+        private const val KEY_OVERLAY_OPACITY            = "overlay_opacity_percent"
+        private const val KEY_OVERLAY_FONT               = "overlay_font_choice"
+        private const val KEY_SAFE_ZONE_TOP              = "safe_zone_top_percent"
+        private const val KEY_SAFE_ZONE_BOTTOM           = "safe_zone_bottom_percent"
         /** The capture's boxes switch before it became a value of [KEY_CAPTURE_OVERLAY_MODE]. */
         private const val LEGACY_CAPTURE_BOXES_KEY        = "capture_boxes_enabled"
         private const val KEY_SETTINGS_SCROLL_Y        = "settings_scroll_y"

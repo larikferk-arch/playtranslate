@@ -126,7 +126,7 @@ object LayoutAnalyzer {
      * band when independent corroboration exists — see [samePassBlockExtras]. Cross-frame
      * callers get no band (they call the pairwise predicate directly).
      */
-    private const val BLOCK_GAP_MULTIPLIER = 0.9f
+    private const val BLOCK_GAP_MULTIPLIER = 0.6f
 
     /**
      * Upper ceiling of the ambiguous block-gap band (× reference line height/width).
@@ -139,7 +139,7 @@ object LayoutAnalyzer {
      * per-block line height; the value here is re-derived for glyph-tight ML Kit
      * boxes, not ported (the units differ).
      */
-    internal const val BAND_GAP_MULTIPLIER = 1.3f
+    internal const val BAND_GAP_MULTIPLIER = 0.9f
 
     /**
      * Relative tolerance for matching a candidate's line pitch (center-to-center

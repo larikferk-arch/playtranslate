@@ -5702,4 +5702,30 @@
          (backend error or empty result; there is no OCR in this flow). -->
     <string name="process_text_translation_failed">Couldn\'t translate the selected text. Check your connection or language settings.</string>
 
+
+    <string name="settings_translation_filter_header">Translation filter</string>
+    <string name="settings_translation_filter_enabled_title">Ignore names and short words</string>
+    <string name="settings_translation_filter_enabled_subtitle">Skip short blocks without punctuation and blocked names before translating</string>
+    <string name="settings_translation_filter_max_chars">Maximum unpunctuated characters: %1$d</string>
+    <string name="settings_translation_filter_words_title">Blocked words or names</string>
+    <string name="settings_translation_filter_words_hint">Comma- or newline-separated, e.g. Yoosung, 707, Jumin Han, MAX SPEED</string>
+    <string name="settings_overlay_box_style_title">Box appearance</string>
+    <string name="settings_overlay_box_style_subtitle">How the translation background is drawn</string>
+    <string name="settings_overlay_style_smart_clean">Smart clean</string>
+    <string name="settings_overlay_style_solid">Solid</string>
+    <string name="settings_overlay_style_rounded">Rounded</string>
+    <string name="settings_overlay_opacity">Box opacity: %1$d%%</string>
+    <string name="settings_overlay_font_title">Font</string>
+    <string name="settings_overlay_font_subtitle">Font used for translated overlay text</string>
+    <string name="settings_overlay_font_default">Default</string>
+    <string name="settings_overlay_font_condensed">Roboto Condensed</string>
+    <string name="settings_overlay_font_light">Sans-Serif Light</string>
+    <string name="settings_header_safe_zone">Screen safe zone</string>
+    <string name="settings_safe_zone_top">Ignore top: %1$d%%</string>
+    <string name="settings_safe_zone_bottom">Ignore bottom: %1$d%%</string>
+    <string name="tts_only_new_messages_title">Read only new messages</string>
+    <string name="tts_only_new_messages_subtitle">Do not repeat bubbles that were already read aloud</string>
+    <string name="tts_pause_between_title">Pause between bubbles</string>
+    <string name="tts_pause_between_subtitle">Wait between each spoken bubble</string>
+    <string name="tts_pause_ms">Pause length: %1$.1fs</string>
 </resources>

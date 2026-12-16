@@ -10,24 +10,47 @@ import com.playtranslate.tts.TtsReadMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Queues live translations in completion order; each batch finishes before the next starts. */
+/**
+ * Queues live translations for read-aloud. One capture submits its complete
+ * translated list ([translationsCompleted]); the list is sorted top-to-bottom
+ * before speaking and, when enabled, a pause separates each bubble. A short
+ * read history suppresses messages that were already spoken (only new bubbles
+ * are read).
+ */
 internal class LiveAutoTts(
     context: Context,
     scope: CoroutineScope,
 ) {
+    /** One translated OCR block of a capture. [top]/[left] drive reading order. */
+    data class Item(
+        val displayId: Int,
+        val regionKey: String,
+        val sourceText: String,
+        val translatedText: String,
+        val sourceLang: SourceLangId,
+        val targetLangCode: String,
+        val targetChineseVariant: ChineseScriptVariant,
+        val groupIndex: Int?,
+        val groups: List<OcrManager.OcrGroup>,
+        val top: Int = 0,
+        val left: Int = 0,
+    )
+
     private data class Utterance(val text: String, val lang: SourceLangId)
 
     private val appContext = context.applicationContext
     private val prefs = Prefs(appContext)
     private val queue = Channel<List<Utterance>>(Channel.UNLIMITED)
     private val deduper = AutoTranslateSpeechDeduper()
+    private val readHistory = LinkedHashSet<String>()
 
     init {
         scope.launch {
             for (batch in queue) {
-                for (utterance in batch) {
+                batch.forEachIndexed { index, utterance ->
                     try {
                         PronunciationPlayer.play(
                             appContext,
@@ -39,11 +62,73 @@ internal class LiveAutoTts(
                     } catch (e: Exception) {
                         Log.w(TAG, "Live auto-TTS failed", e)
                     }
+                    if (index < batch.lastIndex && prefs.ttsPauseBetweenBubbles) {
+                        delay(prefs.ttsPauseMs.toLong())
+                    }
                 }
             }
         }
     }
 
+    /** Submit every valid translated block of one capture at once. */
+    @Synchronized
+    fun translationsCompleted(items: List<Item>) {
+        if (!prefs.autoPlayTranslation || items.isEmpty()) return
+
+        val mode = prefs.ttsReadMode
+        val onlyNew = prefs.ttsOnlyNewMessages
+        val sorted = items.sortedWith(compareBy({ it.top }, { it.left }))
+        val batch = ArrayList<Utterance>()
+        for (item in sorted) {
+            val sourceText = item.sourceText
+            val translatedText = item.translatedText
+            if (sourceText.isBlank() || translatedText.isBlank()) continue
+
+            val resolvedGroupIndex = item.groupIndex ?: item.groups.indexOfFirst {
+                it.text.trim() == sourceText.trim()
+            }.takeIf { it >= 0 }
+            val original = sourceText.trim().takeIf(String::isNotEmpty)?.let { Utterance(it, item.sourceLang) }
+            val targetId = if (item.targetLangCode == ChineseScriptVariant.BACKEND_CODE) {
+                SourceLangId.fromCode(item.targetChineseVariant.code)
+            } else {
+                SourceLangId.fromCode(item.targetLangCode)
+            }
+            if (mode != TtsReadMode.ORIGINAL && targetId == null) continue
+            val translation = targetId?.let { Utterance(translatedText.trim(), it) }
+                ?.takeIf { it.text.isNotEmpty() }
+            val selected = when (mode) {
+                TtsReadMode.ORIGINAL -> listOfNotNull(original?.let { "original" to it })
+                TtsReadMode.TRANSLATION -> listOfNotNull(translation?.let { "translation" to it })
+                TtsReadMode.BOTH -> listOfNotNull(
+                    original?.let { "original" to it },
+                    translation?.let { "translation" to it },
+                )
+            }
+            if (selected.isEmpty()) continue
+
+            val groupId = resolvedGroupIndex?.let { "group:$it" } ?: item.regionKey
+            val key = "${item.displayId}:$groupId"
+            for ((role, utterance) in selected) {
+                val filteredText = prefs.filtrarTextoAntesDeFalar(utterance.text)
+                if (filteredText.isBlank()) continue
+                val normalized = filteredText.replace(WHITESPACE, " ").trim()
+                val signature = "${role}:${utterance.lang.name}:$normalized"
+                if (onlyNew) {
+                    if (!rememberIfNew(role, key, signature)) continue
+                } else if (!deduper.shouldSpeak("$key:$role", "${utterance.lang.name}\u0000$normalized")) {
+                    continue
+                }
+                batch.add(utterance.copy(text = filteredText))
+            }
+        }
+        if (batch.isEmpty()) return
+        val sent = queue.trySend(batch)
+        if (sent.isFailure) {
+            Log.w(TAG, "Could not queue live auto-TTS", sent.exceptionOrNull())
+        }
+    }
+
+    /** Single-block compatibility wrapper. */
     fun translationCompleted(
         displayId: Int,
         regionKey: String,
@@ -54,50 +139,36 @@ internal class LiveAutoTts(
         targetChineseVariant: ChineseScriptVariant,
         groupIndex: Int?,
         groups: List<OcrManager.OcrGroup>,
-    ) {
-        if (!prefs.autoPlayTranslation || sourceText.isBlank() || translatedText.isBlank()) return
-
-        val mode = prefs.ttsReadMode
-        val resolvedGroupIndex = groupIndex ?: groups.indexOfFirst {
-            it.text.trim() == sourceText.trim()
-        }.takeIf { it >= 0 }
-        val original = sourceText.trim().takeIf(String::isNotEmpty)?.let { Utterance(it, sourceLang) }
-        val targetId = if (targetLangCode == ChineseScriptVariant.BACKEND_CODE) {
-            SourceLangId.fromCode(targetChineseVariant.code)
-        } else {
-            SourceLangId.fromCode(targetLangCode)
-        }
-        if (mode != TtsReadMode.ORIGINAL && targetId == null) return
-        val translation = targetId?.let { Utterance(translatedText.trim(), it) }
-            ?.takeIf { it.text.isNotEmpty() }
-        val selected = when (mode) {
-            TtsReadMode.ORIGINAL -> listOfNotNull(original?.let { "original" to it })
-            TtsReadMode.TRANSLATION -> listOfNotNull(translation?.let { "translation" to it })
-            TtsReadMode.BOTH -> listOfNotNull(
-                original?.let { "original" to it },
-                translation?.let { "translation" to it },
+        top: Int = 0,
+        left: Int = 0,
+    ) = translationsCompleted(
+        listOf(
+            Item(
+                displayId, regionKey, sourceText, translatedText, sourceLang, targetLangCode,
+                targetChineseVariant, groupIndex, groups, top, left,
             )
-        }
-        if (selected.isEmpty()) return
+        )
+    )
 
-        val groupId = resolvedGroupIndex?.let { "group:$it" } ?: regionKey
-        val key = "$displayId:$groupId"
-        val batch = selected.mapNotNull { (role, utterance) ->
-            val filteredText = prefs.filtrarTextoAntesDeFalar(utterance.text)
-            if (filteredText.isBlank()) return@mapNotNull null
-            val filteredUtterance = utterance.copy(text = filteredText)
-            val signature = "${utterance.lang.name}\u0000${filteredText.replace(WHITESPACE, " ").trim()}"
-            if (deduper.shouldSpeak("$key:$role", signature)) filteredUtterance else null
+    /** True when this spoken line is new; records it in the bounded history. */
+    private fun rememberIfNew(role: String, regionKey: String, signature: String): Boolean {
+        // The region key keeps the per-region dedupe semantics: same text in a
+        // new bubble at a new position can still be spoken once.
+        val historyKey = "$role\u0000$signature"
+        val firstForRegion = deduper.shouldSpeak("$regionKey:$role", signature)
+        if (!firstForRegion) return false
+        if (readHistory.contains(historyKey)) return false
+        readHistory.add(historyKey)
+        if (readHistory.size > MAX_HISTORY) {
+            val oldest = readHistory.first()
+            readHistory.remove(oldest)
         }
-        if (batch.isEmpty()) return
-        val sent = queue.trySend(batch)
-        if (sent.isFailure) {
-            Log.w(TAG, "Could not queue live auto-TTS", sent.exceptionOrNull())
-        }
+        return true
     }
 
     companion object {
         private const val TAG = "LiveAutoTts"
+        private const val MAX_HISTORY = 300
         private val WHITESPACE = Regex("\\s+")
     }
 }

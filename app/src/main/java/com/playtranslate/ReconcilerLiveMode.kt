@@ -651,25 +651,8 @@ class ReconcilerLiveMode(
                 onPartial = { partial ->
                     cachedBoxes = kept + partial
                     showBoxes(kept + partial, groups)
-                    if (presenter.flavor == OverlayFlavor.TRANSLATION) {
-                        partial.forEachIndexed { index, box ->
-                            if (box.translatedText.isNotEmpty()) {
-                                val region = toTranslate.getOrNull(index) ?: return@forEachIndexed
-                                val groupIndex = region.group?.let(groups::indexOf)?.takeIf { it >= 0 }
-                                service.speakLiveTranslation(
-                                    displayId = displayId,
-                                    regionKey = "${box.bounds.left}:${box.bounds.top}",
-                                    sourceText = box.sourceText,
-                                    translatedText = box.translatedText,
-                                    sourceLang = recordSrc,
-                                    targetLangCode = recordTgt,
-                                    targetChineseVariant = recordPrefs.targetChineseVariant,
-                                    groupIndex = groupIndex,
-                                    groups = groups,
-                                )
-                            }
-                        }
-                    }
+                    // Speech waits for the whole capture to finish translating
+                    // (submitted once below, sorted top-to-bottom).
                 },
                 // The reader's translations, for the regions it would
                 // translate anyway, and only where a region's text is its
@@ -694,6 +677,27 @@ class ReconcilerLiveMode(
                         )
                     }
                 }
+            }
+            if (presenter.flavor == OverlayFlavor.TRANSLATION) {
+                val speechItems = finalAnchors.mapNotNull { box ->
+                    if (box.translatedText.isEmpty() || box.sourceText.isBlank()) return@mapNotNull null
+                    val groupIndex = groups.indexOfFirst { it.text.trim() == box.sourceText.trim() }
+                        .takeIf { it >= 0 }
+                    LiveAutoTts.Item(
+                        displayId = displayId,
+                        regionKey = "${box.bounds.left}:${box.bounds.top}",
+                        sourceText = box.sourceText,
+                        translatedText = box.translatedText,
+                        sourceLang = recordSrc,
+                        targetLangCode = recordTgt,
+                        targetChineseVariant = recordPrefs.targetChineseVariant,
+                        groupIndex = groupIndex,
+                        groups = groups,
+                        top = box.bounds.top,
+                        left = box.bounds.left,
+                    )
+                }
+                service.speakLiveTranslations(speechItems)
             }
             cachedBoxes = kept + finalAnchors
             showBoxes(kept + finalAnchors, groups)

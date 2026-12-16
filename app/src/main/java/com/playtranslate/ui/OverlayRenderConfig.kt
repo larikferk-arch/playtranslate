@@ -1,5 +1,7 @@
 package com.playtranslate.ui
 
+import com.playtranslate.OverlayBoxStyle
+import com.playtranslate.OverlayFontChoice
 import com.playtranslate.Prefs
 import com.playtranslate.language.stackableTargetScript
 import com.playtranslate.language.targetSupportsVerticalText
@@ -24,6 +26,9 @@ data class OverlayRenderConfig(
     val verticalTextStackable: Boolean = false,
     val verticalGrowEnabled: Boolean = false,
     val minTextSp: Int = Prefs.OVERLAY_MIN_TEXT_SP_DEFAULT,
+    val boxStyle: OverlayBoxStyle = OverlayBoxStyle.SOLID,
+    val opacityPercent: Int = 100,
+    val fontChoice: OverlayFontChoice = OverlayFontChoice.DEFAULT,
 ) {
     companion object {
         /** A Latin-like target with every optional behaviour off. */
@@ -34,6 +39,9 @@ data class OverlayRenderConfig(
             verticalTextStackable = stackableTargetScript(prefs.targetLang),
             verticalGrowEnabled = prefs.verticalTextGrow,
             minTextSp = prefs.overlayMinTextSp,
+            boxStyle = prefs.overlayBoxStyle,
+            opacityPercent = prefs.overlayOpacityPercent,
+            fontChoice = prefs.overlayFontChoice,
         )
     }
 }

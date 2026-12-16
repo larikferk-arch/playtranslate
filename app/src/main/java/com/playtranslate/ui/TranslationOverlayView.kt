@@ -9,7 +9,9 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -22,6 +24,8 @@ import androidx.core.view.isEmpty
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import com.playtranslate.OcrManager
+import com.playtranslate.OverlayBoxStyle
+import com.playtranslate.OverlayFontChoice
 import com.playtranslate.PinholeCalibration
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -176,8 +180,8 @@ class TranslationOverlayView(
     /** Capped autosize ceiling (sp) for GROW boxes — keeps the translation a small, centred
      *  block in the tall on-source background instead of ballooning to fill the column height. */
     private val growMaxTextSizeSp = 18
-    /** Small inset so text doesn't touch the edges of the background. */
-    private val textMargin = (3f * dp).toInt()
+    /** Minimal inner inset (1dp) to maximize the usable text area in the bubble. */
+    private val textMargin = (1f * dp).toInt().coerceAtLeast(1)
     /** Measures a reading the way this view draws it; see [FuriganaMetrics]. */
     private val furiganaMeasure by lazy { FuriganaMetrics.measuringPaint(dp) }
     /** Bold paint at the legibility floor, used to measure each vertical box's minimum legible
@@ -194,9 +198,109 @@ class TranslationOverlayView(
     /** The layout-bearing configuration every translation text child gets, in
      *  one place: pass 4's measurer builds its template through here too, so
      *  what the layout certifies is what the child's autosize lays out. */
+    private fun typefaceFor(choice: OverlayFontChoice): Typeface = when (choice) {
+        OverlayFontChoice.DEFAULT -> Typeface.DEFAULT_BOLD
+        OverlayFontChoice.ROBOTO_CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        OverlayFontChoice.SANS_SERIF_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+    }
+
     private fun configureTranslationText(tv: android.widget.TextView) {
-        tv.typeface = Typeface.DEFAULT_BOLD
+        tv.typeface = typefaceFor(renderConfig.fontChoice)
         tv.setPadding(textMargin, textMargin, textMargin, textMargin)
+        // Strict width: always wrap inside the OCR box, never expand or scroll.
+        tv.isSingleLine = false
+        tv.maxLines = Int.MAX_VALUE
+        tv.setHorizontallyScrolling(false)
+        tv.includeFontPadding = false
+    }
+
+    /** RGB from [color] with alpha set by the configured opacity (0..100%). */
+    private fun applyOpacity(color: Int, percent: Int): Int = Color.argb(
+        (percent.coerceIn(0, 100) * 255 / 100),
+        Color.red(color), Color.green(color), Color.blue(color),
+    )
+
+    /**
+     * Smart Clean paints only the detected original-letter cells with the
+     * bubble color; Solid and Rounded fill the whole box. Returns the child's
+     * background drawable. Call only for upright boxes with known child dims.
+     */
+    private fun buildBoxBackground(
+        box: TextBox,
+        fillColor: Int,
+        rect: RectF,
+        viewW: Int,
+        viewH: Int,
+        allowSmartClean: Boolean,
+    ): Drawable {
+        if (allowSmartClean && renderConfig.boxStyle == OverlayBoxStyle.SMART_CLEAN && box.eraseRects.isNotEmpty()) {
+            val mapped = ArrayList<RectF>(box.eraseRects.size)
+            for (er in box.eraseRects) {
+                val l = ((box.bounds.left + er.left + cropOffsetX) * (width.toFloat() / screenshotW) - rect.left)
+                    .coerceIn(0f, viewW.toFloat())
+                val t = ((box.bounds.top + er.top + cropOffsetY) * (height.toFloat() / screenshotH) - rect.top)
+                    .coerceIn(0f, viewH.toFloat())
+                val r = ((box.bounds.left + er.right + cropOffsetX) * (width.toFloat() / screenshotW) - rect.left)
+                    .coerceIn(0f, viewW.toFloat())
+                val b = ((box.bounds.top + er.bottom + cropOffsetY) * (height.toFloat() / screenshotH) - rect.top)
+                    .coerceIn(0f, viewH.toFloat())
+                if (r > l && b > t) mapped.add(RectF(l, t, r, b))
+            }
+            if (mapped.isNotEmpty()) return CellEraseDrawable(mapped, fillColor)
+        }
+        val rounded = renderConfig.boxStyle == OverlayBoxStyle.ROUNDED
+        return GradientDrawable().apply {
+            setColor(fillColor)
+            cornerRadius = if (rounded) 8f * dp else 0f
+        }
+    }
+
+    /** Fills only the given cells with one color (Smart Clean inpainting). */
+    private class CellEraseDrawable(
+        private val cells: List<RectF>,
+        color: Int,
+    ) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        override fun draw(canvas: Canvas) {
+            for (c in cells) canvas.drawRect(c, paint)
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) { paint.colorFilter = cf }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    /**
+     * If the translation still does not fit at the autosize floor, pin a
+     * smaller size (down to 4sp) so long sentences stay fully inside the box.
+     */
+    private fun fitBelowFloorIfNeeded(tv: android.widget.TextView, widthPx: Int, heightPx: Int) {
+        val text = tv.text?.toString()
+        if (text.isNullOrEmpty()) return
+        val availW = widthPx - tv.compoundPaddingLeft - tv.compoundPaddingRight
+        val availH = heightPx - tv.compoundPaddingTop - tv.compoundPaddingBottom
+        if (availW <= 0 || availH <= 0) return
+        val startPx = spToPx(minTextSizeSp.toFloat())
+        val hardFloor = spToPx(4f)
+        fun fitsAt(px: Float): Boolean {
+            val tp = android.text.TextPaint(tv.paint)
+            tp.textSize = px
+            val layout = android.text.StaticLayout.Builder.obtain(text, 0, text.length, tp, availW)
+                .setIncludePad(tv.includeFontPadding)
+                .setBreakStrategy(tv.breakStrategy)
+                .setHyphenationFrequency(tv.hyphenationFrequency)
+                .build()
+            return layout.height <= availH && layout.lineCount > 0
+        }
+        if (fitsAt(startPx)) return
+        var px = startPx
+        while (px > hardFloor && !fitsAt(px)) px -= 1f
+        px = px.coerceAtLeast(hardFloor)
+        val pxInt = px.roundToInt().coerceAtLeast(1)
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            tv, pxInt, pxInt, 1, TypedValue.COMPLEX_UNIT_PX,
+        )
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
     }
 
     private fun spToPx(sp: Float): Float =
@@ -549,11 +653,17 @@ class TranslationOverlayView(
                 // so this fill is load-bearing on the vertical path too: a
                 // transparent box would break renderToOffscreen's reference and
                 // oscillate REMOVE.
-                val fillColor = when {
+                val baseFillColor = when {
                     boostContrast -> pushBgAwayFromText(box.bgColor, box.textColor)
                     pinholeMode -> box.bgColor or 0xFF000000.toInt()
                     else -> box.bgColor
                 }
+                val fillColor = if (pinholeMode) baseFillColor
+                else applyOpacity(baseFillColor, renderConfig.opacityPercent)
+                val smartCleanAllowed = renderConfig.boxStyle == OverlayBoxStyle.SMART_CLEAN &&
+                    box.eraseRects.isNotEmpty() && !pinholeMode &&
+                    mode != RenderMode.ROTATE && mode != RenderMode.SOURCE_ANGLE
+                val smartCleanApplied = smartCleanAllowed && !box.translatedText.isEmpty()
 
                 // GROW boxes cap their font so the translation stays a small, centred block in the
                 // tall on-source background rather than ballooning to fill the height. On top of
@@ -588,20 +698,24 @@ class TranslationOverlayView(
                         val verticalSkeleton = box.orientation == TextOrientation.VERTICAL
                         val sw = if (mode == RenderMode.SOURCE_ANGLE) angledW else rectW
                         val sh = if (mode == RenderMode.SOURCE_ANGLE) angledH else rectH
-                        buildSkeletonView(sw, sh, box.lineCount, box.bgColor, box.textColor, box.alignment, verticalSkeleton)
+                        buildSkeletonView(
+                            sw, sh, box.lineCount,
+                            if (pinholeMode) box.bgColor else applyOpacity(box.bgColor, renderConfig.opacityPercent),
+                            box.textColor, box.alignment, verticalSkeleton,
+                        )
                     }
                     mode == RenderMode.STACK_UPRIGHT -> VerticalTextView(context).apply {
                         text = box.translatedText
                         textColor = box.textColor
                         outlineColor = box.textColor xor 0x00FFFFFF  // invert RGB, keep alpha
-                        outlineWidth = 1f * dp
-                        setBackgroundColor(fillColor)
+                        outlineWidth = if (smartCleanApplied) 0f else 1f * dp
+                        background = buildBoxBackground(box, fillColor, rect, rectW, rectH, smartCleanAllowed)
                     }
                     else -> OutlinedTextView(context).apply {
                         text = box.translatedText
                         setTextColor(box.textColor)
                         outlineColor = box.textColor xor 0x00FFFFFF  // invert RGB, keep alpha
-                        outlineWidth = 1f * dp
+                        outlineWidth = if (smartCleanApplied) 0f else 1f * dp
                         configureTranslationText(this)
                         // GROW centres the block in its tall background; otherwise keep the
                         // source group's alignment (vertical boxes classify LEFT in OcrManager,
@@ -611,7 +725,7 @@ class TranslationOverlayView(
                             Gravity.CENTER
                         else
                             Gravity.CENTER_VERTICAL
-                        setBackgroundColor(fillColor)
+                        background = buildBoxBackground(box, fillColor, rect, rectW, rectH, smartCleanAllowed)
                         val floorPx = resolvedBox.floorPx
                         if (floorPx == null) {
                             TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
@@ -633,6 +747,20 @@ class TranslationOverlayView(
                             )
                         }
                     }
+                }
+
+                if (child is android.widget.TextView && box.translatedText.isNotEmpty() && mode != RenderMode.STACK_UPRIGHT) {
+                    val fitW = when (mode) {
+                        RenderMode.ROTATE -> rectH
+                        RenderMode.SOURCE_ANGLE -> angledW
+                        else -> rectW
+                    }
+                    val fitH = when (mode) {
+                        RenderMode.ROTATE -> rectW
+                        RenderMode.SOURCE_ANGLE -> angledH
+                        else -> rectH
+                    }
+                    fitBelowFloorIfNeeded(child, fitW, fitH)
                 }
 
                 child.setTag(R.id.tag_bg_color, box.bgColor)
