@@ -3478,6 +3478,27 @@
          the two short sentences, as in tts_auto_play_original_subtitle. Small
          grey text, may wrap. -->
     <string name="settings_auto_copy_subtitle">Copies the original text after a capture. Not during auto-translate.</string>
+    <!-- Title of the "Filter before translating" switch row, which heads the
+         filter group at the end of the Overlay card on the Capture and overlay
+         screen. While ON, a block of text read off the screen that is short and
+         carries no sentence punctuation, or that is nothing but one of the
+         blocked names, is not sent to the translator and is not drawn as an
+         overlay. Independent of the TTS filters. -->
+    <string name="settings_filter_translation_title">Filter before translating</string>
+    <!-- Subtitle under the "Filter before translating" switch row: what the
+         filter drops and why. "Names" means character/speaker names. -->
+    <string name="settings_filter_translation_subtitle">Skips names and short lines with no punctuation, so they are never translated.</string>
+    <!-- Title above the character-limit slider in the filter group. The
+         placeholder is the current limit (default 15, range 1 to 30): a block
+         of text with that many characters or fewer and no sentence punctuation
+         is skipped. -->
+    <string name="settings_filter_translation_max_chars_title">Skip blocks up to %1$d characters</string>
+    <!-- Label of the text field where the user lists names whose whole block is
+         skipped, separated by commas or newlines. -->
+    <string name="settings_filter_translation_names_title">Blocked names</string>
+    <!-- Placeholder inside the "Blocked names" field, showing the expected
+         format. The names are examples of the game's characters. -->
+    <string name="settings_filter_translation_names_hint">Yoosung, 707, Jumin Han</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          HOTKEY SETUP DIALOG

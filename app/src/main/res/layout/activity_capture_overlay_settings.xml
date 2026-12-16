@@ -548,6 +548,94 @@
                     <include layout="@layout/settings_row_switch"
                         android:id="@+id/rowAutoCopy" />
 
+                    <View
+                        android:id="@+id/dividerAutoCopy"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="@dimen/pt_row_h_padding"
+                        android:background="?attr/ptDivider" />
+
+                    <!-- Filter-before-translating group: the master switch,
+                         the character limit under which an unpunctuated block
+                         is dropped, and the blocked-name list. Wired in
+                         CaptureOverlaySettingsActivity.setupOverlaySection;
+                         read per cycle by ReconcilerLiveMode.runCycle. -->
+                    <include layout="@layout/settings_row_switch"
+                        android:id="@+id/rowFilterTranslation" />
+
+                    <View
+                        android:id="@+id/dividerFilterTranslation"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="@dimen/pt_row_h_padding"
+                        android:background="?attr/ptDivider" />
+
+                    <LinearLayout
+                        android:id="@+id/groupFilterTranslation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="16dp">
+
+                        <TextView
+                            android:id="@+id/tvFilterTranslationMaxChars"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            style="@style/Text.PT.RowTitle" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <!-- Fixed width that fits "30", so the slider never
+                                 shifts as the value changes. -->
+                            <TextView
+                                android:id="@+id/tvFilterTranslationMaxCharsValue"
+                                android:layout_width="28dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:importantForAccessibility="no"
+                                style="@style/Text.PT.RowTitle" />
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderFilterTranslationMaxChars"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:valueFrom="1"
+                                android:valueTo="30"
+                                android:stepSize="1"
+                                android:value="15"
+                                app:labelBehavior="gone"
+                                app:minTouchTargetSize="48dp"
+                                app:thumbColor="?attr/ptAccent"
+                                app:trackColorActive="?attr/ptAccent"
+                                app:trackColorInactive="?attr/ptOutline" />
+                        </LinearLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/settings_filter_translation_names_title">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etFilterTranslationNames"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="@string/settings_filter_translation_names_hint"
+                                android:inputType="textCapSentences|textMultiLine"
+                                android:minLines="1"
+                                android:maxLines="4"
+                                android:imeOptions="actionDone" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

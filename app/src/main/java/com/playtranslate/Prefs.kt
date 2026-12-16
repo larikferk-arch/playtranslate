@@ -1651,6 +1651,67 @@ class Prefs internal constructor(
         get() = sp.getBoolean(KEY_FILTER_FURIGANA, true)
         set(v) = sp.edit { putBoolean(KEY_FILTER_FURIGANA, v) }
 
+    /**
+     * Master switch for the pre-translation filter: a block of text read off
+     * the screen that is short and unpunctuated, or that is nothing but a
+     * blocked name, is never sent to the translator and never drawn as an
+     * overlay (see [shouldSkipTranslation], used by
+     * `ReconcilerLiveMode.runCycle` just before `presenter.present`). On by
+     * default: the filter only drops speaker labels and stray short reads,
+     * which is what an untouched install wants. Independent of the TTS
+     * filters ([ignoreDialogNamesForTts] and friends), which keep working
+     * exactly as before.
+     */
+    var filterTranslationEnabled: Boolean
+        get() = sp.getBoolean(KEY_FILTER_TRANSLATION_ENABLED, true)
+        set(v) = sp.edit { putBoolean(KEY_FILTER_TRANSLATION_ENABLED, v) }
+
+    /**
+     * Character count at or under which an unpunctuated block is dropped
+     * instead of translated. Default 15 — a dialogue line is longer, a name
+     * plate is not. Range 1..30.
+     */
+    var filterTranslationMaxChars: Int
+        get() = sp.getInt(KEY_FILTER_TRANSLATION_MAX_CHARS, 15)
+            .coerceIn(FILTER_TRANSLATION_MAX_CHARS_MIN, FILTER_TRANSLATION_MAX_CHARS_MAX)
+        set(v) = sp.edit {
+            putInt(
+                KEY_FILTER_TRANSLATION_MAX_CHARS,
+                v.coerceIn(FILTER_TRANSLATION_MAX_CHARS_MIN, FILTER_TRANSLATION_MAX_CHARS_MAX),
+            )
+        }
+
+    /** Names whose whole block is dropped, separated by commas or newlines. */
+    var filterTranslationBlockedNames: String
+        get() = sp.getString(KEY_FILTER_TRANSLATION_BLOCKED_NAMES, "").orEmpty()
+        set(v) = sp.edit { putString(KEY_FILTER_TRANSLATION_BLOCKED_NAMES, v) }
+
+    /** The blocked names as a lowercase set, split on commas and newlines. */
+    fun filterTranslationBlockedNameSet(): Set<String> =
+        filterTranslationBlockedNames
+            .split(',', '\n', '\r')
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    /**
+     * True when [text] must not be translated: the master switch is off (then
+     * nothing is filtered), or the block is a blocked name outright, or it is
+     * short — [filterTranslationMaxChars] characters or fewer after trimming —
+     * and carries none of the sentence punctuation `. , ? ! …`, which is what
+     * a speaker label, a button caption or a stray OCR fragment looks like.
+     * A block with any of that punctuation is real text and always goes
+     * through.
+     */
+    fun shouldSkipTranslation(text: String): Boolean {
+        if (!filterTranslationEnabled) return false
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return false
+        if (filterTranslationBlockedNameSet().contains(trimmed.lowercase())) return true
+        return trimmed.length <= filterTranslationMaxChars &&
+            trimmed.none { it in FILTER_TRANSLATION_PUNCTUATION }
+    }
+
     /** Opt-in manga-ocr refinement for Japanese OCR — high quality, slow; OFF by
      *  default. Runtime-gated further to Japanese + arm64 + installed pack; the value
      *  is pushed to [OcrManager.mangaOcrEnabled] via
@@ -2654,6 +2715,9 @@ class Prefs internal constructor(
         private const val KEY_AUTO_COPY_ORIGINAL           = "auto_copy_original"
         private const val KEY_OVERLAY_MIN_TEXT_SP          = "overlay_min_text_sp"
         private const val KEY_FILTER_FURIGANA              = "filter_furigana"
+        private const val KEY_FILTER_TRANSLATION_ENABLED     = "filter_translation_enabled"
+        private const val KEY_FILTER_TRANSLATION_MAX_CHARS   = "filter_translation_max_chars"
+        private const val KEY_FILTER_TRANSLATION_BLOCKED_NAMES = "filter_translation_blocked_names"
         private const val KEY_LAST_UPDATE_CHECK            = "last_update_check"
         private const val KEY_LAST_YOMITAN_UPDATE_CHECK    = "last_yomitan_update_check"
         private const val KEY_YOMITAN_UPDATE_BACKFILL_DONE = "yomitan_update_backfill_done"
@@ -2732,6 +2796,14 @@ class Prefs internal constructor(
          */
         fun effectivelySingleScreen(context: Context): Boolean =
             isSingleScreen(context) || !MainActivity.isInForeground
+
+        /** Bounds of [filterTranslationMaxChars]. */
+        const val FILTER_TRANSLATION_MAX_CHARS_MIN = 1
+        const val FILTER_TRANSLATION_MAX_CHARS_MAX = 30
+
+        /** Sentence punctuation that marks a block as real text, so the
+         *  short-and-unpunctuated rule leaves it alone. */
+        val FILTER_TRANSLATION_PUNCTUATION = charArrayOf('.', ',', '?', '!', '…')
 
         val DEFAULT_REGION_LIST: List<RegionEntry> = listOf(
             RegionEntry("Full screen",  0.00f, 1.00f, id = "default_full"),

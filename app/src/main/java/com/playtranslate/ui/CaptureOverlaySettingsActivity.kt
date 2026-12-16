@@ -33,10 +33,13 @@ import androidx.core.graphics.scale
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import com.playtranslate.BuildConfig
 import com.playtranslate.cloud.PtCloudService
 import com.playtranslate.CaptureService
@@ -116,6 +119,12 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
     private lateinit var switchEdgeIndicator: MaterialSwitch
     private lateinit var rowAutoCopy: View
     private lateinit var switchAutoCopy: MaterialSwitch
+    private lateinit var rowFilterTranslation: View
+    private lateinit var switchFilterTranslation: MaterialSwitch
+    private lateinit var tvFilterTranslationMaxChars: TextView
+    private lateinit var tvFilterTranslationMaxCharsValue: TextView
+    private lateinit var sliderFilterTranslationMaxChars: Slider
+    private lateinit var etFilterTranslationNames: TextInputEditText
 
     // ── Capture-display refs + state ──────────────────────────────────────
     private lateinit var captureDisplaySection: View
@@ -151,6 +160,12 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
         switchEdgeIndicator = rowEdgeIndicator.findViewById(R.id.switchRowToggle)
         rowAutoCopy = findViewById(R.id.rowAutoCopy)
         switchAutoCopy = rowAutoCopy.findViewById(R.id.switchRowToggle)
+        rowFilterTranslation = findViewById(R.id.rowFilterTranslation)
+        switchFilterTranslation = rowFilterTranslation.findViewById(R.id.switchRowToggle)
+        tvFilterTranslationMaxChars = findViewById(R.id.tvFilterTranslationMaxChars)
+        tvFilterTranslationMaxCharsValue = findViewById(R.id.tvFilterTranslationMaxCharsValue)
+        sliderFilterTranslationMaxChars = findViewById(R.id.sliderFilterTranslationMaxChars)
+        etFilterTranslationNames = findViewById(R.id.etFilterTranslationNames)
         captureDisplaySection = findViewById(R.id.captureDisplaySection)
         llDisplayOptions = findViewById(R.id.llDisplayOptions)
 
@@ -433,6 +448,46 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
             prefs.autoCopyOriginal = checked
         }
         rowAutoCopy.setOnClickListener { switchAutoCopy.toggle() }
+
+        // -- Filter before translating (always shown) --
+        // Speaker labels, captions and stray short reads leave the queue
+        // before the translator sees them (Prefs.shouldSkipTranslation,
+        // applied in ReconcilerLiveMode.runCycle), so no MT call and no
+        // overlay is spent on them. The master switch, the character limit
+        // and the blocked-name list are all read per cycle, so nothing has
+        // to restart: the next cycle honours a change. The TTS filters on
+        // the TTS screen are separate and untouched.
+        rowFilterTranslation.findViewById<TextView>(R.id.tvRowTitle).text =
+            getString(R.string.settings_filter_translation_title)
+        rowFilterTranslation.findViewById<TextView>(R.id.tvRowSubtitle).apply {
+            text = getString(R.string.settings_filter_translation_subtitle)
+            isVisible = true
+        }
+        switchFilterTranslation.isChecked = prefs.filterTranslationEnabled
+        switchFilterTranslation.setOnCheckedChangeListener { _, checked ->
+            prefs.filterTranslationEnabled = checked
+        }
+        rowFilterTranslation.setOnClickListener { switchFilterTranslation.toggle() }
+
+        tvFilterTranslationMaxChars.text = getString(
+            R.string.settings_filter_translation_max_chars_title,
+            prefs.filterTranslationMaxChars,
+        )
+        tvFilterTranslationMaxCharsValue.text = prefs.filterTranslationMaxChars.toString()
+        sliderFilterTranslationMaxChars.value = prefs.filterTranslationMaxChars.toFloat()
+        sliderFilterTranslationMaxChars.addOnChangeListener { _, value, fromUser ->
+            val chars = value.toInt()
+            tvFilterTranslationMaxCharsValue.text = chars.toString()
+            tvFilterTranslationMaxChars.text = getString(
+                R.string.settings_filter_translation_max_chars_title, chars,
+            )
+            if (fromUser) prefs.filterTranslationMaxChars = chars
+        }
+
+        etFilterTranslationNames.setText(prefs.filterTranslationBlockedNames)
+        etFilterTranslationNames.doAfterTextChanged { editable ->
+            prefs.filterTranslationBlockedNames = editable?.toString().orEmpty()
+        }
     }
 
     /** The furigana filter only runs on a Japanese source (OcrManager's call

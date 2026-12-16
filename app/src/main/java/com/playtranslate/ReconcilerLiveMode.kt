@@ -541,7 +541,24 @@ class ReconcilerLiveMode(
             holdDeadlineMs = holdOut.nextDeadlineMs
 
             val kept = verdicts.keptBoxes + holdOut.heldBoxes
-            val toTranslate = holdOut.toTranslate
+            val committed = holdOut.toTranslate
+            // Filtro antes de traduzir: speaker labels, captions and stray
+            // short reads (short AND unpunctuated) and blocks that are nothing
+            // but a blocked name leave the queue here, before present(), so
+            // they cost no MT call and are never drawn. [committed] is what
+            // the gate committed; every exit it would have replaced is still
+            // announced in [dropped] below, filtered or not.
+            val toTranslate =
+                if (prefs.filterTranslationEnabled) {
+                    committed.filterNot { prefs.shouldSkipTranslation(it.text) }
+                } else {
+                    committed
+                }
+            if (debug && toTranslate.size != committed.size) {
+                DetectionLog.log(
+                    "D$displayId c$cycleNum filter: skipped=${committed.size - toTranslate.size}"
+                )
+            }
             if (toTranslate.isNotEmpty()) logTrace?.onCommit(cycleNum, captureAtMs, toTranslate)
             // Every anchor leaving the display is announced: REMOVEs, the
             // gate's dead-lineage drops (a hold opened on a NEW message —
@@ -552,7 +569,7 @@ class ReconcilerLiveMode(
             // cycle, so the release read reconciles as ADDED (replacesBox
             // null), not RETRANSLATE.
             val dropped = verdicts.removals + holdOut.dropNow +
-                toTranslate.mapNotNull { it.replacesBox }
+                committed.mapNotNull { it.replacesBox }
             if (dropped.isNotEmpty()) presenter.onAnchorsDropped(dropped)
 
             if (debug) {
@@ -571,7 +588,10 @@ class ReconcilerLiveMode(
                 )
             }
 
-            val mutated = verdicts.removals.isNotEmpty() || toTranslate.isNotEmpty() ||
+            // [committed], not the filtered list: a cycle whose only change
+            // was a filtered block still mutated the display (that block's
+            // old box is gone) and must not take the steady-state path.
+            val mutated = verdicts.removals.isNotEmpty() || committed.isNotEmpty() ||
                 holdOut.dropNow.isNotEmpty() || verdicts.repositioned > 0
             if (!mutated) {
                 // Steady state: what's displayed is already exactly right
