@@ -136,10 +136,12 @@ internal object OverlayLayout {
         targetStackable: Boolean = false,
         growEnabled: Boolean = false,
         minText: MinTextGrowth? = null,
+        /** Scale of the balloon box padding, 0.5..1.5 (100% = historical padding). */
+        boxScale: Float = 1f,
     ): List<ResolvedBox> {
         val scaleX = displayW.toFloat() / screenshotW
         val scaleY = displayH.toFloat() / screenshotH
-        val boxPadding = BOX_PADDING_DP * density
+        val boxPadding = BOX_PADDING_DP * density * boxScale.coerceIn(0.5f, 1.5f)
         val dW = displayW.toFloat()
         val dH = displayH.toFloat()
 
@@ -261,12 +263,23 @@ internal object OverlayLayout {
         }.sortedByDescending { finalRects[it].right }
         for (a in vBoxIndices.indices) {
             for (b in a + 1 until vBoxIndices.size) {
-                val ri = finalRects[vBoxIndices[a]]
-                val rj = finalRects[vBoxIndices[b]]
+                val i = vBoxIndices[a]
+                val j = vBoxIndices[b]
+                val ri = finalRects[i]
+                val rj = finalRects[j]
                 if (ri.left < rj.right && ri.top < rj.bottom && ri.bottom > rj.top) {
-                    val mid = (ri.left + rj.right) / 2f
-                    ri.left = mid
-                    rj.right = mid
+                    val si = sourceRects[i]
+                    val sj = sourceRects[j]
+                    val xDisjoint = si.right <= sj.left || sj.right <= si.left
+                    if (!xDisjoint) continue  // sources overlap: keep full coverage
+                    val iIsLeft = si.right <= sj.left
+                    val lRect = if (iIsLeft) ri else rj
+                    val rRect = if (iIsLeft) rj else ri
+                    val lSrc = if (iIsLeft) si else sj
+                    val rSrc = if (iIsLeft) sj else si
+                    val mid = (lSrc.right + rSrc.left) / 2f
+                    lRect.right = mid.coerceAtLeast(lSrc.right).coerceAtMost(lRect.right)
+                    rRect.left = mid.coerceAtMost(rSrc.left).coerceAtLeast(rRect.left)
                 }
             }
         }

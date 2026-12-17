@@ -77,7 +77,7 @@ class CaptureOverlaySettingsLayoutTest {
                 "dividerFilterFurigana".takeIf { japanese },
                 "rowVerticalGrow", "dividerVerticalGrow",
                 "rowEdgeIndicator", "dividerEdgeIndicator",
-                "rowAutoCopy",
+                "rowAutoCopy", "rowOverlayFont",
             ),
             visibleRows(activity, R.id.rowEdgeIndicator),
         )
@@ -160,7 +160,7 @@ class CaptureOverlaySettingsLayoutTest {
     private fun visibleRows(activity: Activity, rowId: Int): List<String> {
         val column = activity.findViewById<View>(rowId).parent as ViewGroup
         return (0 until column.childCount).map(column::getChildAt)
-            .filter { it.visibility == View.VISIBLE }
+            .filter { it.visibility == View.VISIBLE && it.id != View.NO_ID }
             .map { activity.resources.getResourceEntryName(it.id) }
     }
 }

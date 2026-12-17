@@ -5,7 +5,6 @@ import android.text.TextPaint
 import com.playtranslate.language.SourceLanguageEngine
 import com.playtranslate.translation.GroupTranslation
 import com.playtranslate.ui.TextBox
-import androidx.core.graphics.scale
 
 /**
  * Builds overlay boxes from a single OCR result.
@@ -62,17 +61,10 @@ internal class TranslationOneShotProcessor(
         screenshotW: Int, screenshotH: Int,
         showOverlay: (List<TextBox>) -> Unit
     ): List<TextBox> {
-        // Color sample from scaled reference
-        val colorScale = 4
-        val colorRef = raw.scale(raw.width / colorScale, raw.height / colorScale, false)
-        val colors: List<Pair<Int, Int>>
-        try {
-            colors = OverlayToolkit.sampleGroupColors(
-                colorRef, ocrResult.groups.map { it.bounds }, cropLeft, cropTop, colorScale
-            )
-        } finally {
-            colorRef.recycle()
-        }
+        // Sharp, full-resolution color sample (no downscaled/smeared reference).
+        val colors = OverlayToolkit.sampleGroupColors(
+            raw, ocrResult.groups.map { it.bounds }, cropLeft, cropTop, 1
+        )
 
         // Show shimmer placeholders while translating, what can be shown at
         // once already in place
@@ -80,11 +72,13 @@ internal class TranslationOneShotProcessor(
             val (bgColor, textColor) = colors.getOrElse(idx) {
                 Pair(android.graphics.Color.argb(200, 0, 0, 0), android.graphics.Color.WHITE)
             }
+            val eraseRects = OverlayToolkit.computeTextEraseRects(raw, g.bounds, cropLeft, cropTop, bgColor)
             TextBox(
                 "", g.bounds, bgColor, textColor, g.lines.size,
                 orientation = g.orientation, alignment = g.alignment,
                 angleDeg = g.angleDeg, orientedWidth = g.orientedWidth, orientedHeight = g.orientedHeight,
                 drawBounds = g.drawBounds,
+                eraseRects = eraseRects,
             )
         }
         val firstPaint = placeholders.filledFrom(atOnce)

@@ -3588,7 +3588,7 @@ class CaptureService : Service() {
 
         /** Downscale factor for the one-shot color-sampling reference — the same
          *  1/4 the press-and-hold path uses ([TranslationOneShotProcessor]). */
-        const val ONE_SHOT_COLOR_SCALE = 4
+        const val ONE_SHOT_COLOR_SCALE = 1
     }
 
     fun resetConfiguration() {
@@ -4065,12 +4065,10 @@ class CaptureService : Service() {
      *  presentation is optional and must never fail a capture that OCR +
      *  translation could complete. Caller recycles. */
     private fun oneShotColorRef(raw: Bitmap): Bitmap? = try {
-        Bitmap.createScaledBitmap(
-            raw,
-            (raw.width / ONE_SHOT_COLOR_SCALE).coerceAtLeast(1),
-            (raw.height / ONE_SHOT_COLOR_SCALE).coerceAtLeast(1),
-            false,
-        )
+        // Sharp, full-resolution copy: the one-shot overlay samples the
+        // dominant bubble color and Smart Clean letter cells from it, so no
+        // downscale artifacts (dark dots / jaggies) reach the overlay.
+        raw.copy(Bitmap.Config.ARGB_8888, false)
     } catch (e: Exception) {
         Log.w(TAG, "one-shot color ref failed — capture continues without overlay boxes", e)
         null
@@ -4105,11 +4103,14 @@ class CaptureService : Service() {
             val (bgColor, textColor) = colors.getOrElse(idx) {
                 Pair(Color.argb(200, 0, 0, 0), Color.WHITE)
             }
+            val eraseRects = if (colorRef == null) emptyList()
+                else OverlayToolkit.computeTextEraseRects(colorRef, g.bounds, cropLeft, cropTop, bgColor)
             com.playtranslate.ui.TextBox(
                 "", g.bounds, bgColor, textColor, g.lines.size,
                 orientation = g.orientation, alignment = g.alignment,
                 angleDeg = g.angleDeg, orientedWidth = g.orientedWidth, orientedHeight = g.orientedHeight,
                 drawBounds = g.drawBounds,
+                eraseRects = eraseRects,
             )
         }
         return OneShotOverlayData(

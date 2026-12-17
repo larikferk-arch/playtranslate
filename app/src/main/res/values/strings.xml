@@ -5717,9 +5717,9 @@
     <string name="settings_overlay_opacity">Box opacity: %1$d%%</string>
     <string name="settings_overlay_font_title">Font</string>
     <string name="settings_overlay_font_subtitle">Font used for translated overlay text</string>
-    <string name="settings_overlay_font_default">Default</string>
-    <string name="settings_overlay_font_condensed">Roboto Condensed</string>
-    <string name="settings_overlay_font_light">Sans-Serif Light</string>
+    <string name="settings_overlay_font_default">Default system font</string>
+    <string name="settings_overlay_font_condensed">Condensed</string>
+    <string name="settings_overlay_font_light">Light</string>
     <string name="settings_header_safe_zone">Screen safe zone</string>
     <string name="settings_safe_zone_top">Ignore top: %1$d%%</string>
     <string name="settings_safe_zone_bottom">Ignore bottom: %1$d%%</string>
@@ -5728,4 +5728,21 @@
     <string name="tts_pause_between_title">Pause between bubbles</string>
     <string name="tts_pause_between_subtitle">Wait between each spoken bubble</string>
     <string name="tts_pause_ms">Pause length: %1$.1fs</string>
+
+    <!-- Overlay box size, font list and floating bubble tap action -->
+    <string name="settings_overlay_font_sans_serif">Sans-Serif</string>
+    <string name="settings_overlay_font_thin">Thin</string>
+    <string name="settings_overlay_font_medium">Medium</string>
+    <string name="settings_overlay_font_black">Heavy Black</string>
+    <string name="settings_overlay_font_serif">Serif</string>
+    <string name="settings_overlay_font_monospace">Monospace</string>
+    <string name="settings_overlay_font_casual">Casual</string>
+    <string name="settings_overlay_font_cursive">Cursive</string>
+    <string name="settings_overlay_box_scale_title">Balloon box size</string>
+    <string name="settings_overlay_box_scale_subtitle">Adjusts the background size around the text (50% to 150%)</string>
+    <string name="settings_overlay_box_scale">Balloon box size: %1$d%%</string>
+    <string name="settings_overlay_box_scale_decrease">Decrease box size</string>
+    <string name="settings_overlay_box_scale_increase">Increase box size</string>
+    <string name="settings_header_floating_bubble">Floating bubble</string>
+    <string name="settings_icon_tap_action_title">Action when tapping the floating bubble</string>
 </resources>

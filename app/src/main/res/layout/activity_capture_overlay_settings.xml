@@ -611,7 +611,7 @@
 
                     <include layout="@layout/settings_row_divider" />
 
-                    <!-- Overlay font -->
+                    <!-- Balloon box size: slider + precise -/+ buttons -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -620,23 +620,118 @@
                         android:paddingVertical="@dimen/pt_row_v_padding">
 
                         <TextView
+                            android:id="@+id/tvOverlayBoxScaleLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/settings_overlay_font_title"
                             style="@style/Text.PT.RowTitle" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="@string/settings_overlay_font_subtitle"
+                            android:text="@string/settings_overlay_box_scale_subtitle"
                             style="@style/Text.PT.RowSubtitle" />
 
-                        <FrameLayout
-                            android:id="@+id/overlayFontToggleContainer"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp" />
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/btnOverlayBoxScaleMinus"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:gravity="center"
+                                android:text="−"
+                                android:textSize="24sp"
+                                android:textColor="?attr/ptText"
+                                android:contentDescription="@string/settings_overlay_box_scale_decrease"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:focusable="true" />
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderOverlayBoxScale"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:valueFrom="50"
+                                android:valueTo="150"
+                                android:stepSize="1"
+                                android:value="100"
+                                app:labelBehavior="gone"
+                                app:minTouchTargetSize="48dp"
+                                app:thumbColor="?attr/ptAccent"
+                                app:trackColorActive="?attr/ptAccent"
+                                app:trackColorInactive="?attr/ptOutline" />
+
+                            <TextView
+                                android:id="@+id/btnOverlayBoxScalePlus"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:gravity="center"
+                                android:text="+"
+                                android:textSize="22sp"
+                                android:textColor="?attr/ptText"
+                                android:contentDescription="@string/settings_overlay_box_scale_increase"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:focusable="true" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <include layout="@layout/settings_row_divider" />
+
+                    <!-- Overlay font: opens a single-choice list of Android fonts -->
+                    <LinearLayout
+                        android:id="@+id/rowOverlayFont"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/pt_row_min_height"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="@dimen/pt_row_h_padding"
+                        android:paddingVertical="@dimen/pt_row_v_padding"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:layout_marginEnd="16dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_overlay_font_title"
+                                style="@style/Text.PT.RowTitle" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/settings_overlay_font_subtitle"
+                                style="@style/Text.PT.RowSubtitle" />
+
+                            <TextView
+                                android:id="@+id/tvOverlayFontValue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                style="@style/Text.PT.RowValue" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="?attr/ptTextMuted"
+                            android:importantForAccessibility="no" />
                     </LinearLayout>
 
                 </LinearLayout>
@@ -772,6 +867,24 @@
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
                 </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Floating bubble gesture -->
+            <include layout="@layout/settings_group_header"
+                android:id="@+id/headerFloatingBubble" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/ptCard"
+                app:cardCornerRadius="@dimen/pt_radius"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/ptDivider"
+                app:strokeWidth="1dp">
+
+                <include layout="@layout/settings_row_value"
+                    android:id="@+id/rowIconTapAction" />
+
             </com.google.android.material.card.MaterialCardView>
 
         </LinearLayout>

@@ -589,6 +589,11 @@ class Prefs internal constructor(
         get() = enumPref(KEY_OVERLAY_FONT, OverlayFontChoice.entries, OverlayFontChoice.DEFAULT)
         set(v) = sp.edit { putString(KEY_OVERLAY_FONT, v.name) }
 
+    /** Scale of the balloon box around the original text, percent (50..150, default 100). */
+    var overlayBoxScalePercent: Int
+        get() = sp.getInt(KEY_OVERLAY_BOX_SCALE, 100).coerceIn(50, 150)
+        set(v) = sp.edit { putInt(KEY_OVERLAY_BOX_SCALE, v.coerceIn(50, 150)) }
+
     /** Percent of the top of the screen ignored by OCR (0..20). */
     var safeZoneTopPercent: Int
         get() = sp.getInt(KEY_SAFE_ZONE_TOP, 0).coerceIn(0, TranslationTextFilter.SAFE_ZONE_MAX_PERCENT)
@@ -2479,8 +2484,8 @@ class Prefs internal constructor(
         /** Selectable bounds of [overlayMinTextSp], in sp. The default is also
          *  the range's low end: it is the overlay autosize floor, so the
          *  slider's resting position means "overlays as they always were". */
-        const val OVERLAY_MIN_TEXT_SP_DEFAULT = 6
-        const val OVERLAY_MIN_TEXT_SP_MAX = 20
+        const val OVERLAY_MIN_TEXT_SP_DEFAULT = 3
+        const val OVERLAY_MIN_TEXT_SP_MAX = 24
 
         const val KEY_SOURCE_LANG    = "source_lang"
         const val KEY_TARGET_LANG    = "target_lang"
@@ -2661,6 +2666,7 @@ class Prefs internal constructor(
         private const val KEY_OVERLAY_BOX_STYLE          = "overlay_box_style"
         private const val KEY_OVERLAY_OPACITY            = "overlay_opacity_percent"
         private const val KEY_OVERLAY_FONT               = "overlay_font_choice"
+        private const val KEY_OVERLAY_BOX_SCALE          = "overlay_box_scale_percent"
         private const val KEY_SAFE_ZONE_TOP              = "safe_zone_top_percent"
         private const val KEY_SAFE_ZONE_BOTTOM           = "safe_zone_bottom_percent"
         /** The capture's boxes switch before it became a value of [KEY_CAPTURE_OVERLAY_MODE]. */

@@ -187,7 +187,7 @@ class TranslationOverlayView(
     /** Bold paint at the legibility floor, used to measure each vertical box's minimum legible
      *  horizontal width (reused across boxes; see [computeMinWidthPx]). */
     private val minWidthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = typefaceFor(renderConfig.fontChoice)
         textSize = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP, VerticalTextLayout.MIN_WIDTH_SP, context.resources.displayMetrics
         )
@@ -200,8 +200,16 @@ class TranslationOverlayView(
      *  what the layout certifies is what the child's autosize lays out. */
     private fun typefaceFor(choice: OverlayFontChoice): Typeface = when (choice) {
         OverlayFontChoice.DEFAULT -> Typeface.DEFAULT_BOLD
-        OverlayFontChoice.ROBOTO_CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        OverlayFontChoice.SANS_SERIF_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+        OverlayFontChoice.SANS_SERIF -> Typeface.create("sans-serif", Typeface.NORMAL)
+        OverlayFontChoice.LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+        OverlayFontChoice.THIN -> Typeface.create("sans-serif-thin", Typeface.NORMAL)
+        OverlayFontChoice.CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        OverlayFontChoice.MEDIUM -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        OverlayFontChoice.BLACK -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+        OverlayFontChoice.SERIF -> Typeface.create("serif", Typeface.NORMAL)
+        OverlayFontChoice.MONOSPACE -> Typeface.create("monospace", Typeface.NORMAL)
+        OverlayFontChoice.CASUAL -> Typeface.create("casual", Typeface.NORMAL)
+        OverlayFontChoice.CURSIVE -> Typeface.create("cursive", Typeface.NORMAL)
     }
 
     private fun configureTranslationText(tv: android.widget.TextView) {
@@ -281,7 +289,7 @@ class TranslationOverlayView(
         val availH = heightPx - tv.compoundPaddingTop - tv.compoundPaddingBottom
         if (availW <= 0 || availH <= 0) return
         val startPx = spToPx(minTextSizeSp.toFloat())
-        val hardFloor = spToPx(4f)
+        val hardFloor = spToPx(2f)
         fun fitsAt(px: Float): Boolean {
             val tp = android.text.TextPaint(tv.paint)
             tp.textSize = px
@@ -510,6 +518,7 @@ class TranslationOverlayView(
             targetStackable = renderConfig.verticalTextStackable,
             growEnabled = renderConfig.verticalGrowEnabled,
             minText = minTextGrowth(),
+            boxScale = renderConfig.boxScalePercent / 100f,
         )
 
         val hasPlaceholders = boxes.any { it.translatedText.isEmpty() }

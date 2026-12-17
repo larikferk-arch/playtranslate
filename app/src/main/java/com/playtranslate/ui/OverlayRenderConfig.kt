@@ -29,6 +29,7 @@ data class OverlayRenderConfig(
     val boxStyle: OverlayBoxStyle = OverlayBoxStyle.SOLID,
     val opacityPercent: Int = 100,
     val fontChoice: OverlayFontChoice = OverlayFontChoice.DEFAULT,
+    val boxScalePercent: Int = 100,
 ) {
     companion object {
         /** A Latin-like target with every optional behaviour off. */
@@ -42,6 +43,7 @@ data class OverlayRenderConfig(
             boxStyle = prefs.overlayBoxStyle,
             opacityPercent = prefs.overlayOpacityPercent,
             fontChoice = prefs.overlayFontChoice,
+            boxScalePercent = prefs.overlayBoxScalePercent,
         )
     }
 }

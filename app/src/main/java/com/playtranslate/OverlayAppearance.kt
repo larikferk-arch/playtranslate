@@ -13,6 +13,14 @@ enum class OverlayBoxStyle {
 /** Font family used for translation overlay text. */
 enum class OverlayFontChoice {
     DEFAULT,
-    ROBOTO_CONDENSED,
-    SANS_SERIF_LIGHT,
+    SANS_SERIF,
+    LIGHT,
+    THIN,
+    CONDENSED,
+    MEDIUM,
+    BLACK,
+    SERIF,
+    MONOSPACE,
+    CASUAL,
+    CURSIVE,
 }

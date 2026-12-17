@@ -55,7 +55,7 @@ class OverlayMinTextRowTest {
     @Test
     fun atTheDefault_showsADash_andNoExample() {
         val a = activity()
-        assertEquals(6, a.slider.value)
+        assertEquals(3, a.slider.value)
         assertEquals("-", a.label.text.toString())
         assertEquals(View.GONE, a.example.visibility)
     }
@@ -64,19 +64,19 @@ class OverlayMinTextRowTest {
     fun raisingIt_persists_andShowsTheExampleAtThatSize() {
         val a = activity()
         repeat(3) { a.slider.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) }
-        assertEquals(9, Prefs(ctx).overlayMinTextSp)
-        assertEquals("9", a.label.text.toString())
+        assertEquals(6, Prefs(ctx).overlayMinTextSp)
+        assertEquals("6", a.label.text.toString())
         assertEquals(View.VISIBLE, a.example.visibility)
-        assertEquals(sp(9), a.example.textSize, 0.01f)
+        assertEquals(sp(6), a.example.textSize, 0.01f)
     }
 
     @Test
     fun backToTheDefault_showsADash_andHidesTheExampleAgain() {
-        Prefs(ctx).overlayMinTextSp = 7
+        Prefs(ctx).overlayMinTextSp = 4
         val a = activity()
         assertEquals(View.VISIBLE, a.example.visibility)
         a.slider.onKeyDown(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
-        assertEquals(6, Prefs(ctx).overlayMinTextSp)
+        assertEquals(3, Prefs(ctx).overlayMinTextSp)
         assertEquals("-", a.label.text.toString())
         assertEquals(View.GONE, a.example.visibility)
     }
@@ -105,9 +105,9 @@ class OverlayMinTextRowTest {
     @Test
     fun thePref_clampsToTheSliderRange() {
         val prefs = Prefs(ctx)
-        prefs.overlayMinTextSp = 25
-        assertEquals(20, prefs.overlayMinTextSp)
-        prefs.overlayMinTextSp = 3
-        assertEquals(6, prefs.overlayMinTextSp)
+        prefs.overlayMinTextSp = 30
+        assertEquals(24, prefs.overlayMinTextSp)
+        prefs.overlayMinTextSp = 1
+        assertEquals(3, prefs.overlayMinTextSp)
     }
 }

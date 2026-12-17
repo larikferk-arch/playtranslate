@@ -26,7 +26,6 @@ import com.playtranslate.ocr.ReaderTranslations
 import com.playtranslate.ui.TextBox
 import androidx.core.graphics.get
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 
 /**
  * Pure, stateless functions for building overlay boxes, sampling colors, and
@@ -251,43 +250,62 @@ object OverlayToolkit {
         cropLeft: Int, cropTop: Int,
         bgColor: Int,
     ): List<Rect> {
-        if (bounds.width() <= 0 || bounds.height() <= 0) return emptyList()
+        if (bounds.width() <= 0 || bounds.height() <= 0 || raw.isRecycled) return emptyList()
         val bgR = Color.red(bgColor); val bgG = Color.green(bgColor); val bgB = Color.blue(bgColor)
-        val left = bounds.left.coerceAtLeast(0)
-        val top = bounds.top.coerceAtLeast(0)
-        val right = bounds.right.coerceAtMost(raw.width - cropLeft)
-        val bottom = bounds.bottom.coerceAtMost(raw.height - cropTop)
-        if (left >= right || top >= bottom) return emptyList()
-        val cell = ((minOf(bounds.width(), bounds.height()) / 32).coerceIn(2, 6))
+        // Full-resolution pixel scan: every row that holds a contrasting
+        // (letter) pixel marks a text band. Each band covers the full width
+        // of the bounding box plus a small safety pad, so no original letter
+        // edge can peek out and no black/jagged pixels remain.
+        val rLeft = (bounds.left + cropLeft).coerceIn(0, raw.width)
+        val rTop = (bounds.top + cropTop).coerceIn(0, raw.height)
+        val rRight = (bounds.right + cropLeft).coerceIn(rLeft, raw.width)
+        val rBottom = (bounds.bottom + cropTop).coerceIn(rTop, raw.height)
+        if (rLeft >= rRight || rTop >= rBottom) return emptyList()
         val out = ArrayList<Rect>()
-        var y = top
-        while (y < bottom && out.size < MAX_ERASE_RECTS) {
-            var runStart = -1
-            var x = left
-            while (x <= right && out.size < MAX_ERASE_RECTS) {
-                var isText = false
-                if (x < right) {
-                    val p = raw[x + cropLeft, y + cropTop]
-                    val dist = kotlin.math.abs(Color.red(p) - bgR) +
-                        kotlin.math.abs(Color.green(p) - bgG) +
-                        kotlin.math.abs(Color.blue(p) - bgB)
-                    isText = dist > TEXT_CONTRAST_THRESHOLD
-                }
-                if (isText && runStart < 0) {
-                    runStart = x
-                } else if (!isText && runStart >= 0) {
-                    out += Rect(runStart - bounds.left, y - bounds.top, (x + cell).coerceAtMost(right) - bounds.left, (y + cell).coerceAtMost(bottom) - bounds.top)
-                    runStart = -1
-                }
-                x += cell
+        var bandStart = -1
+        var bandEnd = -1
+        fun closeBand() {
+            if (bandStart < 0) return
+            if (out.size < MAX_ERASE_RECTS) {
+                val l = (rLeft - ERASE_PAD_PX).coerceAtLeast(0) - cropLeft - bounds.left
+                val t = (bandStart - ERASE_PAD_PX).coerceAtLeast(0) - cropTop - bounds.top
+                val r = (rRight + ERASE_PAD_PX).coerceAtMost(raw.width) - cropLeft - bounds.left
+                val b = (bandEnd + ERASE_PAD_PX).coerceAtMost(raw.height) - cropTop - bounds.top
+                if (r > l && b > t) out += Rect(l, t, r, b)
             }
-            y += cell
+            bandStart = -1
+            bandEnd = -1
         }
+        var y = rTop
+        while (y < rBottom && out.size < MAX_ERASE_RECTS) {
+            var hasText = false
+            var x = rLeft
+            while (x < rRight) {
+                val p = raw[x, y]
+                val dist = kotlin.math.abs(Color.red(p) - bgR) +
+                    kotlin.math.abs(Color.green(p) - bgG) +
+                    kotlin.math.abs(Color.blue(p) - bgB)
+                if (dist > TEXT_CONTRAST_THRESHOLD) {
+                    hasText = true
+                    break
+                }
+                x++
+            }
+            if (hasText) {
+                if (bandStart < 0) bandStart = y
+                bandEnd = y + 1
+            } else {
+                closeBand()
+            }
+            y++
+        }
+        closeBand()
         return out
     }
 
-    private const val TEXT_CONTRAST_THRESHOLD = 90
-    private const val MAX_ERASE_RECTS = 4096
+    private const val TEXT_CONTRAST_THRESHOLD = 60
+    private const val ERASE_PAD_PX = 2
+    private const val MAX_ERASE_RECTS = 512
 
     private fun colorLuminance(color: Int): Double {
         return 0.299 * Color.red(color) +
@@ -1071,14 +1089,9 @@ object OverlayToolkit {
         /** Pre-compute Smart Clean letter cells from [raw]. */
         computeEraseRects: Boolean = true,
     ): List<TextBox> {
-        val colorScale = 4
-        val colorRef = raw.scale(raw.width / colorScale, raw.height / colorScale, false)
-        val colors: List<Pair<Int, Int>>
-        try {
-            colors = sampleGroupColors(colorRef, bounds, left, top, colorScale)
-        } finally {
-            colorRef.recycle()
-        }
+        // Sample the dominant inner bubble color directly from the sharp,
+        // full-resolution frame (no downscaled/smeared reference).
+        val colors = sampleGroupColors(raw, bounds, left, top, 1)
         return bounds.mapIndexed { idx, rect ->
             val (bg, tc) = colors.getOrElse(idx) { Pair(Color.argb(255, 0, 0, 0), Color.WHITE) }
             val orient = orientations.getOrElse(idx) { TextOrientation.HORIZONTAL }

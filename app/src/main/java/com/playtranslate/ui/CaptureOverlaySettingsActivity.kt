@@ -37,6 +37,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
@@ -52,6 +53,7 @@ import com.playtranslate.OverlaySurface
 import com.playtranslate.PlayTranslateAccessibilityService
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.TapAction
 import com.playtranslate.capturableDisplays
 import com.playtranslate.capture.CaptureBackendResolver
 import com.playtranslate.compositeOver
@@ -121,6 +123,7 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
     private lateinit var switchEdgeIndicator: MaterialSwitch
     private lateinit var rowAutoCopy: View
     private lateinit var switchAutoCopy: MaterialSwitch
+    private lateinit var rowIconTapAction: View
 
     // ── Capture-display refs + state ──────────────────────────────────────
     private lateinit var captureDisplaySection: View
@@ -164,9 +167,11 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
         setGroupHeader(R.id.headerOverlay, R.string.settings_header_overlay)
         setGroupHeader(R.id.headerSafeZone, R.string.settings_header_safe_zone)
         setGroupHeader(R.id.headerTranslationFilter, R.string.settings_translation_filter_header)
+        setGroupHeader(R.id.headerFloatingBubble, R.string.settings_header_floating_bubble)
 
         setupAutoTranslateSection()
         setupOverlaySection()
+        setupFloatingBubbleSection()
         setupCaptureDisplaySection()
         setupOcrSection()
         // The cloud row follows the service: a gesture on another surface
@@ -195,6 +200,7 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
         // picker); rebuild the OCR cells so they track the current language.
         setupOcrSection()
         refreshFilterFuriganaRow()
+        refreshIconTapActionRow()
         maybeHandleOcrDownloadDeepLink()
     }
 
@@ -472,21 +478,76 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
             if (CaptureService.instance?.isLive == true) CaptureService.instance?.stopLive()
         }
 
-        // -- Overlay font family --
-        val fontLabels = listOf(
-            getString(R.string.settings_overlay_font_default) to OverlayFontChoice.DEFAULT,
-            getString(R.string.settings_overlay_font_condensed) to OverlayFontChoice.ROBOTO_CONDENSED,
-            getString(R.string.settings_overlay_font_light) to OverlayFontChoice.SANS_SERIF_LIGHT,
+        // -- Balloon box size: 50%..150%, slider + precise -/+ buttons --
+        val boxScaleLabel = findViewById<TextView>(R.id.tvOverlayBoxScaleLabel)
+        val boxScaleSlider = findViewById<Slider>(R.id.sliderOverlayBoxScale)
+        val boxScaleMinus = findViewById<View>(R.id.btnOverlayBoxScaleMinus)
+        val boxScalePlus = findViewById<View>(R.id.btnOverlayBoxScalePlus)
+        fun renderBoxScale(percent: Int) {
+            boxScaleLabel.text = getString(R.string.settings_overlay_box_scale, percent)
+        }
+        fun applyBoxScale(percent: Int, syncSlider: Boolean) {
+            val p = percent.coerceIn(50, 150)
+            val changed = prefs.overlayBoxScalePercent != p
+            prefs.overlayBoxScalePercent = p
+            if (syncSlider && boxScaleSlider.value != p.toFloat()) {
+                boxScaleSlider.value = p.toFloat()
+            }
+            renderBoxScale(p)
+            if (changed && CaptureService.instance?.isLive == true) {
+                CaptureService.instance?.stopLive()
+            }
+        }
+        renderBoxScale(prefs.overlayBoxScalePercent)
+        boxScaleSlider.value = prefs.overlayBoxScalePercent.toFloat()
+        boxScaleSlider.addOnChangeListener { _, value, _ ->
+            applyBoxScale(value.toInt(), syncSlider = false)
+        }
+        boxScaleMinus.setOnClickListener {
+            applyBoxScale(prefs.overlayBoxScalePercent - 5, syncSlider = true)
+        }
+        boxScalePlus.setOnClickListener {
+            applyBoxScale(prefs.overlayBoxScalePercent + 5, syncSlider = true)
+        }
+
+        // -- Overlay font: single-choice list of clean Android font families --
+        val fontOptions = listOf(
+            R.string.settings_overlay_font_default to OverlayFontChoice.DEFAULT,
+            R.string.settings_overlay_font_sans_serif to OverlayFontChoice.SANS_SERIF,
+            R.string.settings_overlay_font_light to OverlayFontChoice.LIGHT,
+            R.string.settings_overlay_font_thin to OverlayFontChoice.THIN,
+            R.string.settings_overlay_font_condensed to OverlayFontChoice.CONDENSED,
+            R.string.settings_overlay_font_medium to OverlayFontChoice.MEDIUM,
+            R.string.settings_overlay_font_black to OverlayFontChoice.BLACK,
+            R.string.settings_overlay_font_serif to OverlayFontChoice.SERIF,
+            R.string.settings_overlay_font_monospace to OverlayFontChoice.MONOSPACE,
+            R.string.settings_overlay_font_casual to OverlayFontChoice.CASUAL,
+            R.string.settings_overlay_font_cursive to OverlayFontChoice.CURSIVE,
         )
-        buildPillToggle(
-            container = findViewById(R.id.overlayFontToggleContainer),
-            options = fontLabels,
-            selected = prefs.overlayFontChoice,
-            onSelect = { font ->
-                prefs.overlayFontChoice = font
-                if (CaptureService.instance?.isLive == true) CaptureService.instance?.stopLive()
-            },
-        )
+        val rowOverlayFont = findViewById<View>(R.id.rowOverlayFont)
+        val tvOverlayFontValue = findViewById<TextView>(R.id.tvOverlayFontValue)
+        fun renderFont(choice: OverlayFontChoice) {
+            val res = fontOptions.firstOrNull { it.second == choice }?.first
+                ?: R.string.settings_overlay_font_default
+            tvOverlayFontValue.text = getString(res)
+        }
+        renderFont(prefs.overlayFontChoice)
+        rowOverlayFont.setOnClickListener {
+            val labels = fontOptions.map { getString(it.first) }.toTypedArray()
+            val checked = fontOptions.indexOfFirst { it.second == prefs.overlayFontChoice }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.settings_overlay_font_title)
+                .setSingleChoiceItems(labels, checked) { dialog, which ->
+                    val font = fontOptions[which].second
+                    prefs.overlayFontChoice = font
+                    renderFont(font)
+                    if (CaptureService.instance?.isLive == true) {
+                        CaptureService.instance?.stopLive()
+                    }
+                    dialog.dismiss()
+                }
+                .show()
+        }
 
         // -- Screen safe zone (top / bottom percent ignored by OCR) --
         val safeTopLabel = findViewById<TextView>(R.id.tvSafeZoneTop)
@@ -545,6 +606,39 @@ class CaptureOverlaySettingsActivity : SettingsSubPageActivity() {
         val ignoredWords = findViewById<TextInputEditText>(R.id.etTranslationIgnoredWords)
         ignoredWords.setText(prefs.translationIgnoredWords)
         ignoredWords.doAfterTextChanged { prefs.translationIgnoredWords = it?.toString().orEmpty() }
+    }
+
+    // ── Floating bubble ───────────────────────────────────────────────────
+
+    private fun setupFloatingBubbleSection() {
+        rowIconTapAction = findViewById(R.id.rowIconTapAction)
+        rowIconTapAction.findViewById<TextView>(R.id.tvRowTitle)
+            .setText(R.string.settings_icon_tap_action_title)
+        refreshIconTapActionRow()
+        rowIconTapAction.setOnClickListener { showIconTapActionPicker() }
+    }
+
+    private fun refreshIconTapActionRow() {
+        if (!::rowIconTapAction.isInitialized) return
+        val hint = SourceLanguageProfiles[prefs.sourceLangId].hintTextKind
+        val action = prefs.iconTapAction
+        rowIconTapAction.findViewById<TextView>(R.id.tvRowValue)
+            .text = getString(action.titleRes(hint))
+    }
+
+    private fun showIconTapActionPicker() {
+        val hint = SourceLanguageProfiles[prefs.sourceLangId].hintTextKind
+        val options = TapAction.entries.filter { it.isOfferedOn(hint) }
+        val labels = options.map { getString(it.titleRes(hint)) }.toTypedArray()
+        val checked = options.indexOf(prefs.iconTapAction).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_icon_tap_action_title)
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                prefs.iconTapAction = options[which]
+                refreshIconTapActionRow()
+                dialog.dismiss()
+            }
+            .show()
     }
 
     /** The furigana filter only runs on a Japanese source (OcrManager's call

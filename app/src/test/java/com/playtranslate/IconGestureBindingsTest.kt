@@ -18,10 +18,10 @@ class IconGestureBindingsTest {
     private val hintKinds = HintTextKind.entries
     private val withHint = HintTextKind.entries - HintTextKind.NONE
 
-    @Test fun `defaults are lookup, hold-to-capture and tap-to-menu`() {
+    @Test fun `defaults are lookup, hold-to-menu and tap-to-capture`() {
         assertEquals(DragAction.LOOKUP_WORDS, DragAction.DEFAULT)
-        assertEquals(HoldAction.CAPTURE_SCREEN, HoldAction.DEFAULT)
-        assertEquals(TapAction.OPEN_QUICK_MENU, TapAction.DEFAULT)
+        assertEquals(HoldAction.OPEN_QUICK_MENU, HoldAction.DEFAULT)
+        assertEquals(TapAction.CAPTURE_SCREEN, TapAction.DEFAULT)
         for (hint in hintKinds) {
             assertTrue(bindings(HoldAction.DEFAULT, TapAction.DEFAULT, hint).quickMenuReachable)
         }

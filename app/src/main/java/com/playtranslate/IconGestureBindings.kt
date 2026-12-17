@@ -127,9 +127,10 @@ enum class HoldAction : IconAction {
     }
 
     companion object {
-        /** The capture, since 2026-10-13; hold-to-preview before it. A
-         *  stored binding is kept; only an unset one reads as this. */
-        val DEFAULT = CAPTURE_SCREEN
+        /** Long press opens the quick menu by default; a simple tap runs the
+         *  user's chosen default action ([TapAction.DEFAULT]). A stored
+         *  binding is kept; only an unset one reads as this. */
+        val DEFAULT = OPEN_QUICK_MENU
     }
 }
 
@@ -174,7 +175,8 @@ enum class TapAction : IconAction {
     }
 
     companion object {
-        val DEFAULT = OPEN_QUICK_MENU
+        /** A simple tap runs the one-shot capture by default. */
+        val DEFAULT = CAPTURE_SCREEN
     }
 }
 
